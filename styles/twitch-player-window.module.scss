@@ -17,13 +17,13 @@
   min-width: 0;
   min-height: 0;
   flex-direction: column;
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  border: 1px solid rgba(shared.$slate, 0.22);
   overflow: hidden;
   background: rgba(2, 8, 16, 0.96);
 }
 
 .streamWindowSelected .streamWindowChrome {
-  border-color: rgba(145, 71, 255, 0.45);
+  border-color: rgba(shared.$accent, 0.45);
 }
 
 .streamWindowHeader {
@@ -34,7 +34,7 @@
   left: 0.7rem;
   z-index: 2;
   padding: 0.35rem 0.75rem;
-  border: 1px solid rgba(148, 163, 184, 0.18);
+  border: 1px solid rgba(shared.$slate, 0.18);
   border-radius: 0.95rem;
   background:
     linear-gradient(180deg, rgba(4, 10, 18, 0.92), rgba(4, 10, 18, 0.74));
@@ -64,7 +64,7 @@
 }
 
 .streamWindowSelected .streamWindowHeader {
-  border-color: rgba(145, 71, 255, 0.3);
+  border-color: rgba(shared.$accent, 0.3);
 }
 
 .streamWindowTitle {
