@@ -1,148 +1,112 @@
 @use "./shared" as shared;
 
-.streamWindow {
-  display: flex;
+// Twitch refuses to autoplay if anything covers the video, even a 1px border.
+// Nothing here may overlap .embed until the stream has started.
+.window {
+  overflow: hidden;
+  // The tally light is this background showing around the video.
+  // Keep in step with WINDOW_FRAME in lib/layout.ts.
+  padding: 2px;
+  background: var(--wall);
+}
+
+.windowSelected {
+  background: var(--selected);
+}
+
+.windowAudible {
+  background: var(--sound);
+}
+
+.embed {
   position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
-  overflow: hidden;
-  box-sizing: border-box;
+
+  // Twitch inserts its own iframe here.
+  :global(iframe) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
 }
 
-.streamWindowChrome {
-  position: relative;
-  display: flex;
-  width: 100%;
-  height: 100%;
-  min-width: 0;
-  min-height: 0;
-  flex-direction: column;
-  border: 1px solid rgba(shared.$slate, 0.22);
-  overflow: hidden;
-  background: rgba(2, 8, 16, 0.96);
-}
-
-.streamWindowSelected .streamWindowChrome {
-  border-color: rgba(shared.$accent, 0.45);
-}
-
-.streamWindowHeader {
-  @include shared.cluster-row($gap: 0.75rem);
+// Behind the embed, which is see-through until Twitch's page paints.
+.loading {
   position: absolute;
-  top: 0.7rem;
-  right: 0.7rem;
-  left: 0.7rem;
-  z-index: 2;
-  padding: 0.35rem 0.75rem;
-  border: 1px solid rgba(shared.$slate, 0.18);
-  border-radius: 0.95rem;
-  background:
-    linear-gradient(180deg, rgba(4, 10, 18, 0.92), rgba(4, 10, 18, 0.74));
-  backdrop-filter: blur(14px);
-  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.34);
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(-0.6rem);
-  visibility: hidden;
-  transition:
-    opacity 140ms ease,
-    transform 140ms ease,
-    border-color 140ms ease,
-    visibility 0s linear 140ms;
-}
-
-.streamWindowHeaderVisible {
-  opacity: 1;
-  pointer-events: auto;
-  transform: translateY(0);
-  visibility: visible;
-  transition:
-    opacity 140ms ease,
-    transform 140ms ease,
-    border-color 140ms ease,
-    visibility 0s linear 0s;
-}
-
-.streamWindowSelected .streamWindowHeader {
-  border-color: rgba(shared.$accent, 0.3);
-}
-
-.streamWindowTitle {
-  @include shared.bare-button;
-  flex-shrink: 0;
-  font-weight: 600;
-}
-
-.streamWindowMarkers {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  min-width: 0;
-}
-
-.statusPill {
-  @include shared.pill;
-}
-
-.statusPillChat {
-  color: var(--accent-warm);
-}
-
-.statusPillSelected {
-  color: var(--accent);
-}
-
-.windowIconButton {
-  padding: 0.45rem 0.7rem;
-  font-size: 0.8rem;
-}
-
-.streamWindowBody {
-  position: relative;
-  display: flex;
-  align-items: stretch;
-  justify-content: stretch;
-  flex: 1;
-  min-height: 0;
+  inset: 2px;
+  display: grid;
+  place-items: center;
+  color: var(--text-muted);
   background: #000;
 }
 
-.twitchEmbedHost {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.twitchEmbedHost > :global(*) {
-  width: 100% !important;
-  height: 100% !important;
-}
-
-.twitchEmbedHost > :global(*) > :global(*) {
-  width: 100% !important;
-  height: 100% !important;
-}
-
-.streamWindowOverlay {
+.problem {
   position: absolute;
+  z-index: 2;
   inset: 0;
   display: grid;
-  place-items: center;
-  padding: 1rem;
+  place-content: center;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 1rem 15%;
   text-align: center;
-  background: rgba(5, 10, 18, 0.62);
-  color: var(--text-soft);
+  background: rgb(0 0 0 / 0.8);
 }
 
-.streamWindowOverlayError {
-  color: #ffd3d3;
+.header {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.25rem 0.25rem 0.25rem 0.75rem;
+  background: rgb(26 28 32 / 0.92);
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 120ms;
+
+  button {
+    @include shared.icon-button(1.75rem);
+    @include shared.quiet-button;
+  }
 }
 
-@media (max-width: 720px) {
-  .streamWindowMarkers {
-    display: none;
+// Not :focus-within on the window: that also matches after clicking the video.
+.windowStarted:hover .header,
+.windowStarted .header:focus-within {
+  visibility: visible;
+  opacity: 1;
+}
+
+.windowMovable .header {
+  cursor: grab;
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  @include shared.channel-name;
+}
+
+@media (hover: none) {
+  .windowStarted .header {
+    visibility: visible;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header {
+    transition: none;
   }
 }

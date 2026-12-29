@@ -1,96 +1,26 @@
-$accent: #9147ff;
-$slate: rgb(148, 163, 184);
-
-@mixin accent-hover {
-  border-color: rgba($accent, 0.34);
-  background: rgba($accent, 0.1);
-  color: var(--text);
-}
-
-@mixin accent-active {
-  border-color: rgba($accent, 0.38);
-  background: rgba($accent, 0.1);
-  color: var(--accent);
-  box-shadow: inset 0 0 0 1px rgba($accent, 0.16);
-}
-
-@mixin accent-selected {
-  border-color: rgba($accent, 0.36);
-  box-shadow: inset 0 0 0 1px rgba($accent, 0.18);
-}
-
-@mixin panel-column($border-color: var(--line)) {
-  display: flex;
-  min-height: 0;
-  flex-direction: column;
-  border: 1px solid $border-color;
-}
-
-@mixin cluster-row($justify: space-between, $gap: 1rem) {
-  display: flex;
-  align-items: center;
-  justify-content: $justify;
-  gap: $gap;
-}
-
-@mixin eyebrow {
-  margin: 0;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  font-size: 0.72rem;
-  color: var(--text-muted);
-}
-
-@mixin surface(
-  $radius: 18px,
-  $background: rgba(255, 255, 255, 0.03),
-  $border-style: solid,
-  $border-color: var(--line)
-) {
-  border: 1px $border-style $border-color;
-  border-radius: $radius;
-  background: $background;
-}
-
-@mixin pill($color: var(--text)) {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.42rem 0.78rem;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.05);
-  color: $color;
-  font-size: 0.84rem;
-  white-space: nowrap;
-}
-
-@mixin icon-button(
-  $padding: 0.45rem,
-  $radius: 14px,
-  $min-size: null,
-  $icon-size: 1.27rem
-) {
+// A square button holding one icon.
+@mixin icon-button($size: 2rem) {
   display: inline-grid;
   place-items: center;
-  padding: $padding;
-  border-radius: $radius;
-  line-height: 0;
-
-  @if $min-size != null {
-    min-width: $min-size;
-    min-height: $min-size;
-  }
-
-  svg {
-    width: $icon-size;
-    height: $icon-size;
-  }
+  flex: none;
+  width: $size;
+  min-height: $size;
+  height: $size;
+  padding: 0;
 }
 
-@mixin bare-button {
-  border: 0;
-  padding: 0;
-  border-radius: 0;
+// Icon button without its own box, for dense rows.
+@mixin quiet-button {
+  border-color: transparent;
   background: transparent;
-  color: var(--text);
+}
+
+// Channel names use the condensed width of the typeface, like a source label
+// under a broadcast monitor.
+@mixin channel-name {
+  overflow: hidden;
+  font-stretch: 82%;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

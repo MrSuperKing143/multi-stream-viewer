@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import styles from "@/styles/page.module.scss";
 
+// Client-only: the first render reads the saved workspace from localStorage.
 const MultiStreamViewer = dynamic(
   () =>
     import("@/components/multi-stream-viewer").then(
@@ -10,14 +11,7 @@ const MultiStreamViewer = dynamic(
     ),
   {
     ssr: false,
-    loading: () => (
-      <div className={styles.viewerBootstrap}>
-        <div className={styles.viewerBootstrapPanel}>
-          <p className={styles.eyebrow}>Loading workspace</p>
-          <h1>Preparing your multi-stream viewer…</h1>
-        </div>
-      </div>
-    ),
+    loading: () => <p className={styles.loading}>Loading your streams</p>,
   },
 );
 

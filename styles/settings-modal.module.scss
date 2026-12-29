@@ -1,141 +1,107 @@
 @use "./shared" as shared;
 
-.settingsModalBackdrop {
-  position: fixed;
-  inset: 0;
+.dialog {
+  width: min(34rem, calc(100vw - 2rem));
+  max-height: min(48rem, calc(100dvh - 2rem));
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text);
+  background: var(--panel);
+
+  &::backdrop {
+    background: rgb(0 0 0 / 0.6);
+  }
+}
+
+.content {
   display: grid;
-  place-items: center;
-  padding: 1.5rem;
-  background: rgba(3, 6, 10, 0.72);
-  backdrop-filter: blur(16px);
-  z-index: 999;
-}
+  gap: 1.5rem;
+  padding: 1.25rem;
 
-.settingsModal {
-  width: min(900px, 100%);
-  max-height: min(92vh, 940px);
-  display: flex;
-  flex-direction: column;
-  @include shared.surface($radius: 28px, $background: var(--bg));
-}
+  section {
+    display: grid;
+    gap: 0.5rem;
+  }
 
-.settingsModalHeader,
-.settingsModalFooter,
-.settingsResetRow {
-  @include shared.cluster-row;
-}
-
-.settingsModalHeader,
-.settingsModalFooter {
-  padding: 1.2rem 1.4rem;
-}
-
-.settingsModalBody {
-  display: flex;
-  min-height: 0;
-  flex-direction: column;
-  gap: 0.9rem;
-  padding: 0 1.4rem 1.4rem;
-  overflow: auto;
-}
-
-.eyebrow {
-  @include shared.eyebrow;
-}
-
-.settingsBlock {
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
-  padding: 1.1rem;
-  @include shared.surface($radius: 22px);
+  h2 {
+    font-size: 1.25rem;
+    font-weight: 600;
+  }
 
   h3 {
-    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
   }
 
   p {
-    margin: 0;
-    color: var(--text-soft);
+    color: var(--text-muted);
   }
 }
 
-.settingsInlineForm {
-  display: grid;
-  gap: 0.8rem;
-}
-
-.sectionEmptyState {
-  padding: 1rem;
-  @include shared.surface($border-style: dashed);
-}
-
-.settingsStreamList {
+.header {
   display: flex;
-  min-height: 0;
-  flex-direction: column;
-  gap: 0.9rem;
-  overflow: auto;
-}
-
-.settingsStreamRow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 1rem;
   align-items: center;
-  padding: 0.85rem 0.95rem;
-  @include shared.surface;
-}
+  justify-content: space-between;
 
-.settingsStreamActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-}
-
-.statusPill {
-  @include shared.pill;
-}
-
-.statusPillChat {
-  color: var(--accent-warm);
-}
-
-.settingsGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.8rem 1rem;
-
-  select,
-  input[type="number"] {
-    width: 100%;
+  button {
+    @include shared.icon-button;
   }
 }
 
-.toggleRow,
-.fieldRow {
-  @include shared.cluster-row;
-  padding: 0.8rem 0.95rem;
-  @include shared.surface;
-}
-
-.fieldRow {
-  flex-direction: column;
-  align-items: stretch;
-}
-
-.dangerButton {
+.content .warning {
   color: var(--danger);
 }
 
-.settingsModalFooter p {
+.order {
+  display: grid;
   margin: 0;
-  color: var(--text-soft);
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  span {
+    flex: 1;
+    min-width: 0;
+    @include shared.channel-name;
+  }
+
+  button {
+    @include shared.icon-button(1.75rem);
+    @include shared.quiet-button;
+  }
 }
 
-@media (max-width: 720px) {
-  .settingsGrid,
-  .settingsStreamRow {
-    grid-template-columns: 1fr;
+.field {
+  display: flex;
+  min-height: 2rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+
+  small {
+    display: block;
+    color: var(--text-muted);
+    font-size: 0.8125rem;
+  }
+
+  input[type="checkbox"] {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+
+  input[type="number"] {
+    width: 5rem;
+  }
+
+  select {
+    max-width: 60%;
   }
 }

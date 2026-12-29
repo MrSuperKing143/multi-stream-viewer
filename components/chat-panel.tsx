@@ -1,80 +1,77 @@
-import { buildTwitchChatUrl } from "@/lib/twitch-config";
-import type { ViewerPlayer } from "@/types/viewer";
+"use client";
+
+import { useState } from "react";
+
+import { ChevronLeftIcon, ChevronRightIcon } from "@/components/control-icons";
 import { cn } from "@/lib/cn";
+import { buildTwitchChatUrl } from "@/lib/twitch-config";
 import styles from "@/styles/chat-panel.module.scss";
+import type { ViewerPlayer } from "@/types/viewer";
 
 interface ChatPanelProps {
   players: ViewerPlayer[];
-  selectedChatPlayerId: string | null;
-  defaultChatPlayerId: string | null;
-  onChangeChat: (playerId: string | null) => void;
-  onCycleChat: (direction: -1 | 1) => void;
+  chatPlayerId: string;
+  onChange: (playerId: string) => void;
+  onCycle: (direction: -1 | 1) => void;
 }
 
-export function ChatPanel({
-  players,
-  selectedChatPlayerId,
-  defaultChatPlayerId,
-  onChangeChat,
-  onCycleChat,
-}: ChatPanelProps) {
-  const activeChatPlayer =
-    players.find((player) => player.id === selectedChatPlayerId) ??
-    players.find((player) => player.id === defaultChatPlayerId) ??
-    players[0] ??
-    null;
+export function ChatPanel({ players, chatPlayerId, onChange, onCycle }: ChatPanelProps) {
+  // Each chat is a full Twitch page, so load one when first opened, then keep it.
+  const [openedIds, setOpenedIds] = useState([chatPlayerId]);
+
+  if (!openedIds.includes(chatPlayerId)) {
+    setOpenedIds([...openedIds, chatPlayerId]);
+  }
+
+  // Moving an iframe in the DOM reloads it, so render in an order that never changes.
+  const opened = players
+    .filter((player) => openedIds.includes(player.id))
+    .sort((left, right) => (left.id < right.id ? -1 : 1));
 
   return (
-    <section className={cn(styles.sidebarSection, styles.chatSection)}>
-      {activeChatPlayer ? (
-        <>
-          <div className={styles.chatToolbar}>
-            <button onClick={() => onCycleChat(-1)} type="button">
-              Prev
-            </button>
-            <select
-              aria-label="Active chat stream"
-              onChange={(event) => onChangeChat(event.target.value || null)}
-              value={activeChatPlayer.id}
-            >
-              {players.map((player) => (
-                <option key={player.id} value={player.id}>
-                  {player.channel}
-                </option>
-              ))}
-            </select>
-            <button onClick={() => onCycleChat(1)} type="button">
-              Next
-            </button>
-          </div>
+    <section aria-label="Chat" className={styles.panel}>
+      <div className={styles.toolbar}>
+        <select
+          aria-label="Chat channel"
+          onChange={(event) => onChange(event.target.value)}
+          value={chatPlayerId}
+        >
+          {players.map((player) => (
+            <option key={player.id} value={player.id}>
+              {player.channel} chat
+            </option>
+          ))}
+        </select>
+        <button
+          aria-label="Previous chat"
+          disabled={players.length < 2}
+          onClick={() => onCycle(-1)}
+          title="Previous chat"
+          type="button"
+        >
+          <ChevronLeftIcon />
+        </button>
+        <button
+          aria-label="Next chat"
+          disabled={players.length < 2}
+          onClick={() => onCycle(1)}
+          title="Next chat"
+          type="button"
+        >
+          <ChevronRightIcon />
+        </button>
+      </div>
 
-          <div className={styles.chatPanelBody}>
-            <div className={styles.chatFrameStack}>
-              {players.map((player) => {
-                const isActive = player.id === activeChatPlayer.id;
-
-                return (
-                  <iframe
-                    aria-hidden={!isActive}
-                    className={cn(
-                      styles.chatFrame,
-                      isActive && styles.chatFrameActive,
-                    )}
-                    key={player.id}
-                    src={buildTwitchChatUrl(player.channel)}
-                    tabIndex={isActive ? 0 : -1}
-                    title={`${player.channel} Twitch chat`}
-                  />
-                );
-              })}
-            </div>
-          </div>
-        </>
-      ) : (
-        <div className={styles.sectionEmptyState}>
-          <p>Chat becomes available as soon as you add your first stream.</p>
-        </div>
-      )}
+      <div className={styles.frames}>
+        {opened.map((player) => (
+          <iframe
+            className={cn(styles.frame, player.id === chatPlayerId && styles.frameActive)}
+            key={player.id}
+            src={buildTwitchChatUrl(player.channel)}
+            title={`${player.channel} chat`}
+          />
+        ))}
+      </div>
     </section>
   );
 }

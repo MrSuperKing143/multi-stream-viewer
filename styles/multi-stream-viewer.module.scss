@@ -1,117 +1,138 @@
 @use "./shared" as shared;
 
-.viewerShell {
-  display: flex;
-  min-height: 100vh;
-  flex-direction: column;
-}
+$sidebar-width: 350px;
 
-.viewerSidebar,
-.viewerCanvasPanel {
-  border: 1px solid var(--line);
-}
-
-.eyebrow {
-  @include shared.eyebrow;
-}
-
-.sidebarActions,
-.emptyStateActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-}
-
-.viewerMain {
+.shell {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 350px;
-  flex: 1;
-  min-height: 0;
+  height: 100dvh;
+  grid-template-columns: minmax(0, 1fr) auto $sidebar-width;
 }
 
-.viewerCanvasPanel {
-  position: relative;
-  min-height: 0;
+.shellSidebarClosed {
+  grid-template-columns: minmax(0, 1fr) auto;
+
+  // Hidden rather than removed, so chats stay connected.
+  .sidebar {
+    display: none;
+  }
 }
 
-.viewerCanvas {
+.canvas {
   position: relative;
-  height: 100%;
-  min-height: 620px;
+  min-height: 0;
   overflow: hidden;
 }
 
-.viewerCanvasGridVisible {
+// Not always "auto": the windows fill the canvas exactly, so once both scrollbars
+// showed for a moment, each would make the other necessary.
+.canvasScrolls {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.canvasContent {
+  position: relative;
+}
+
+.canvasGrid .canvasContent {
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-  background-size:
-    var(--grid-size) var(--grid-size),
-    var(--grid-size) var(--grid-size);
+    linear-gradient(to right, rgb(255 255 255 / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.05) 1px, transparent 1px);
+  background-size: var(--grid-size) var(--grid-size);
 }
 
-.canvasEmptyState {
+.empty {
   position: absolute;
-  inset: 50% auto auto 50%;
-  width: min(640px, calc(100% - 4rem));
-  padding: 2rem 2.2rem;
-  transform: translate(-50%, -50%);
-  @include shared.surface($radius: 28px, $background: var(--bg));
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-content: center;
+  grid-template-columns: min(26rem, calc(100% - 2rem));
+  gap: 0.75rem;
 
-  h2 {
-    margin: 0.15rem 0 0;
+  h1 {
+    font-size: 1.5rem;
+    font-stretch: 88%;
+    font-weight: 600;
+    line-height: 1.2;
   }
 
-  p:last-of-type {
-    margin: 0;
-    color: var(--text-soft);
+  p {
+    color: var(--text-muted);
   }
 }
 
-.viewerSidebar {
+.sidebarToggle {
+  width: 1rem;
+  height: 100%;
+  padding: 0;
+  border-width: 0 0 0 1px;
+  border-radius: 0;
+  color: var(--text-muted);
+  background: var(--panel);
+
+  svg {
+    width: 1rem;
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+.sidebar {
   display: flex;
   min-height: 0;
   flex-direction: column;
+  background: var(--panel);
 }
 
-.sidebarActions {
-  justify-content: space-between;
-  padding: 0.5rem;
+.toolbar {
+  display: flex;
+  gap: 0.375rem;
+  padding: 0.5rem 0.5rem 0.5rem 0;
 }
 
-.sidebarIconButton {
-  @include shared.icon-button($padding: 0.55rem, $min-size: 40px);
+.settingsButton {
+  @include shared.icon-button;
 }
 
-@media (max-width: 1120px) {
-  .viewerShell {
-    padding: 0.8rem;
-  }
-
-  .viewerMain {
-    grid-template-columns: 1fr;
-  }
-
-  .viewerCanvas {
-    height: 70vh;
-    min-height: 520px;
-  }
-
-  .viewerSidebar {
-    padding: 0;
-    background: transparent;
-    box-shadow: none;
-  }
+.add {
+  padding: 0 0.5rem 0.5rem 0;
 }
 
-@media (max-width: 720px) {
-  .viewerCanvasPanel,
-  .viewerSidebar,
-  .canvasEmptyState {
-    border-radius: 20px;
+.sidebarHint {
+  padding: 0.5rem 0.75rem 0.5rem 0.25rem;
+  color: var(--text-muted);
+}
+
+// Stack the controls and chat under the video, and let the page scroll.
+@media (max-width: 900px) {
+  .shell {
+    height: auto;
+    min-height: 100dvh;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: max(56dvh, 300px) auto auto;
   }
 
-  .viewerCanvas {
-    min-height: 480px;
+  .shellSidebarClosed {
+    grid-template-rows: minmax(300px, 1fr) auto;
+  }
+
+  .sidebarToggle {
+    width: 100%;
+    height: 1.5rem;
+    min-height: 1.5rem;
+    border-width: 1px 0 0;
+
+    svg {
+      margin: auto;
+      transform: rotate(90deg);
+    }
+  }
+
+  .toolbar,
+  .add {
+    padding-left: 0.5rem;
   }
 }

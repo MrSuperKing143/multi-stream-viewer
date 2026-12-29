@@ -1,251 +1,229 @@
 "use client";
 
-import { useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
-import type { ViewerPlayer, ViewerSettings } from "@/types/viewer";
-import { cn } from "@/lib/cn";
+import { ChevronDownIcon, ChevronUpIcon, CloseIcon } from "@/components/control-icons";
+import { GRID_SIZE_RANGE } from "@/lib/viewer-state";
 import styles from "@/styles/settings-modal.module.scss";
+import type { StackOrder, ViewerPlayer, ViewerSettings } from "@/types/viewer";
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <label className={styles.field}>
+      <span>
+        {label}
+        {hint ? <small>{hint}</small> : null}
+      </span>
+      {children}
+    </label>
+  );
+}
+
+function GridSizeInput({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+  // Holds what is being typed, since "3" on the way to "32" is out of range.
+  const [draft, setDraft] = useState<string | null>(null);
+  const { min, max } = GRID_SIZE_RANGE;
+
+  function handleChange(text: string) {
+    const size = Number(text);
+    setDraft(text);
+
+    if (Number.isInteger(size) && size >= min && size <= max) {
+      onChange(size);
+    }
+  }
+
+  return (
+    <input
+      max={max}
+      min={min}
+      onBlur={() => setDraft(null)}
+      onChange={(event) => handleChange(event.target.value)}
+      type="number"
+      value={draft ?? value}
+    />
+  );
+}
 
 interface SettingsModalProps {
   players: ViewerPlayer[];
   settings: ViewerSettings;
   defaultChatPlayerId: string | null;
+  saveFailed: boolean;
   onClose: () => void;
-  onAddStreams: (channels: string[]) => number;
+  onMovePlayer: (playerId: string, direction: -1 | 1) => void;
   onRemovePlayer: (playerId: string) => void;
-  onReorderPlayer: (playerId: string, direction: -1 | 1) => void;
-  onSetDefaultChatPlayer: (playerId: string | null) => void;
+  onSetDefaultChat: (playerId: string | null) => void;
+  onTidyLayout: () => void;
   onUpdateSettings: (settings: Partial<ViewerSettings>) => void;
-  onResetLayout: () => void;
-}
-
-function parseDraftChannels(value: string) {
-  return value
-    .split(/[\s,]+/)
-    .map((channel) => channel.trim())
-    .filter(Boolean);
-}
-
-function getStackOrderDescription(
-  streamStackOrder: ViewerSettings["streamStackOrder"],
-) {
-  return streamStackOrder === "top-above-bottom"
-    ? "Top of the list renders above lower streams on the canvas."
-    : "Lower streams in the list render above higher streams on the canvas.";
 }
 
 export function SettingsModal({
   players,
   settings,
   defaultChatPlayerId,
+  saveFailed,
   onClose,
-  onAddStreams,
+  onMovePlayer,
   onRemovePlayer,
-  onReorderPlayer,
-  onSetDefaultChatPlayer,
+  onSetDefaultChat,
+  onTidyLayout,
   onUpdateSettings,
-  onResetLayout,
 }: SettingsModalProps) {
-  const [streamDraft, setStreamDraft] = useState("");
-  const [feedback, setFeedback] = useState<string | null>(null);
-  const orderedPlayers = [...players].sort(
-    (left, right) => left.layout.zIndex - right.layout.zIndex,
-  );
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const pressedBackdropRef = useRef(false);
 
-  function handleAddStreams() {
-    const channels = parseDraftChannels(streamDraft);
-
-    if (channels.length === 0) {
-      setFeedback("Enter at least one Twitch channel name.");
-      return;
-    }
-
-    const addedCount = onAddStreams(channels);
-
-    if (addedCount === 0) {
-      setFeedback("No new valid channels were added.");
-      return;
-    }
-
-    setStreamDraft("");
-    setFeedback(`Added ${addedCount} stream${addedCount === 1 ? "" : "s"}.`);
-  }
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
 
   return (
-    <div
-      aria-modal="true"
-      className={styles.settingsModalBackdrop}
-      onClick={onClose}
-      role="dialog"
+    <dialog
+      aria-labelledby="settings-title"
+      className={styles.dialog}
+      onCancel={onClose}
+      // Close only if the press began on the backdrop, not when a text selection
+      // or slider drag happens to end there.
+      onClick={(event) => {
+        if (pressedBackdropRef.current && event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+      onPointerDown={(event) => {
+        pressedBackdropRef.current = event.target === event.currentTarget;
+      }}
+      ref={dialogRef}
     >
-      <div className={styles.settingsModal} onClick={(event) => event.stopPropagation()}>
-        <div className={styles.settingsModalHeader}>
-          <div>
-            <p className={styles.eyebrow}>Settings</p>
-            <h2>Streams, grid and chat</h2>
-          </div>
-          <button onClick={onClose} type="button">
-            Close
+      <div className={styles.content}>
+        <header className={styles.header}>
+          <h2 id="settings-title">Settings</h2>
+          <button aria-label="Close settings" onClick={onClose} title="Close" type="button">
+            <CloseIcon />
           </button>
-        </div>
+        </header>
 
-        <div className={styles.settingsModalBody}>
-          <section className={styles.settingsBlock}>
-            <h3>Add streams</h3>
-            <p>
-              Paste one or more Twitch channels, separated by commas or new lines.
-            </p>
-            <div className={styles.settingsInlineForm}>
-              <textarea
-                onChange={(event) => setStreamDraft(event.target.value)}
-                placeholder="example_channel"
-                rows={3}
-                value={streamDraft}
-              />
-              <button onClick={handleAddStreams} type="button">
-                Add Streams
-              </button>
-            </div>
-          </section>
+        {saveFailed ? (
+          <p className={styles.warning} role="alert">
+            Your browser wouldn&apos;t save the last change, so it will be lost on reload. Storage
+            may be full or turned off for this site.
+          </p>
+        ) : null}
 
-          <section className={styles.settingsBlock}>
-            <h3>Manage streams</h3>
-            <p>{getStackOrderDescription(settings.streamStackOrder)}</p>
-            {players.length === 0 ? (
-              <div className={styles.sectionEmptyState}>
-                <p>No streams yet. Add your first channel above.</p>
-              </div>
-            ) : (
-              <div className={styles.settingsStreamList}>
-                {orderedPlayers.map((player, index) => (
-                  <div className={styles.settingsStreamRow} key={player.id}>
-                    <div>
-                      <strong>{player.channel}</strong>
-                      {player.id === defaultChatPlayerId ? (
-                        <span className={cn(styles.statusPill, styles.statusPillChat)}>
-                          Default chat
-                        </span>
-                      ) : null}
-                    </div>
-                    <div className={styles.settingsStreamActions}>
-                      <button
-                        disabled={index === 0}
-                        onClick={() => onReorderPlayer(player.id, -1)}
-                        type="button"
-                      >
-                        Up
-                      </button>
-                      <button
-                        disabled={index === players.length - 1}
-                        onClick={() => onReorderPlayer(player.id, 1)}
-                        type="button"
-                      >
-                        Down
-                      </button>
-                      <button
-                        onClick={() => onSetDefaultChatPlayer(player.id)}
-                        type="button"
-                      >
-                        Default Chat
-                      </button>
-                      <button
-                        className={styles.dangerButton}
-                        onClick={() => onRemovePlayer(player.id)}
-                        type="button"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
+        <section>
+          <h3>Stream order</h3>
+          <p>Sets the order in the sidebar and grid, and which windows overlap others.</p>
+          {players.length === 0 ? (
+            <p>No streams yet.</p>
+          ) : (
+            <ol className={styles.order}>
+              {players.map((player, index) => (
+                <li key={player.id}>
+                  <span>{player.channel}</span>
+                  <button
+                    aria-label={`Move ${player.channel} up`}
+                    disabled={index === 0}
+                    onClick={() => onMovePlayer(player.id, -1)}
+                    title="Move up"
+                    type="button"
+                  >
+                    <ChevronUpIcon />
+                  </button>
+                  <button
+                    aria-label={`Move ${player.channel} down`}
+                    disabled={index === players.length - 1}
+                    onClick={() => onMovePlayer(player.id, 1)}
+                    title="Move down"
+                    type="button"
+                  >
+                    <ChevronDownIcon />
+                  </button>
+                  <button
+                    aria-label={`Remove ${player.channel} from the list`}
+                    onClick={() => onRemovePlayer(player.id)}
+                    title="Remove"
+                    type="button"
+                  >
+                    <CloseIcon />
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
 
-          <section className={styles.settingsBlock}>
-            <h3>Workspace behavior</h3>
-            <div className={styles.settingsGrid}>
-              <label className={styles.toggleRow}>
-                <span>Snap players to grid</span>
-                <input
-                  checked={settings.snapToGrid}
-                  onChange={(event) =>
-                    onUpdateSettings({ snapToGrid: event.target.checked })
-                  }
-                  type="checkbox"
-                />
-              </label>
-              <label className={styles.toggleRow}>
-                <span>Show grid overlay</span>
-                <input
-                  checked={settings.showGrid}
-                  onChange={(event) =>
-                    onUpdateSettings({ showGrid: event.target.checked })
-                  }
-                  type="checkbox"
-                />
-              </label>
-              <label className={styles.fieldRow}>
-                <span>Grid size</span>
-                <input
-                  max={96}
-                  min={8}
-                  onChange={(event) =>
-                    onUpdateSettings({ gridSize: Number(event.target.value) })
-                  }
-                  type="number"
-                  value={settings.gridSize}
-                />
-              </label>
-              <label className={styles.fieldRow}>
-                <span>Default chat stream</span>
-                <select
-                  onChange={(event) =>
-                    onSetDefaultChatPlayer(event.target.value || null)
-                  }
-                  value={defaultChatPlayerId ?? ""}
-                >
-                  <option value="">First available stream</option>
-                  {players.map((player) => (
-                    <option key={player.id} value={player.id}>
-                      {player.channel}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className={styles.fieldRow}>
-                <span>Stream stacking</span>
-                <select
-                  onChange={(event) =>
-                    onUpdateSettings({
-                      streamStackOrder: event.target
-                        .value as ViewerSettings["streamStackOrder"],
-                    })
-                  }
-                  value={settings.streamStackOrder}
-                >
-                  <option value="bottom-above-top">
-                    Lower list items above higher ones
-                  </option>
-                  <option value="top-above-bottom">
-                    Higher list items above lower ones
-                  </option>
-                </select>
-              </label>
-            </div>
+        <section>
+          <h3>Free layout</h3>
+          <Field label="Show grid lines">
+            <input
+              checked={settings.showGrid}
+              onChange={(event) => onUpdateSettings({ showGrid: event.target.checked })}
+              type="checkbox"
+            />
+          </Field>
+          <Field label="Snap windows to the grid">
+            <input
+              checked={settings.snapToGrid}
+              onChange={(event) => onUpdateSettings({ snapToGrid: event.target.checked })}
+              type="checkbox"
+            />
+          </Field>
+          <Field
+            hint={`${GRID_SIZE_RANGE.min} to ${GRID_SIZE_RANGE.max} pixels`}
+            label="Grid size"
+          >
+            <GridSizeInput
+              onChange={(gridSize) => onUpdateSettings({ gridSize })}
+              value={settings.gridSize}
+            />
+          </Field>
+          <Field label="When windows overlap">
+            <select
+              onChange={(event) =>
+                onUpdateSettings({ stackOrder: event.target.value as StackOrder })
+              }
+              value={settings.stackOrder}
+            >
+              <option value="last-on-top">Last in the list on top</option>
+              <option value="first-on-top">First in the list on top</option>
+            </select>
+          </Field>
+          <div className={styles.field}>
+            <span>
+              Tidy up
+              <small>Replaces your window positions with an even grid</small>
+            </span>
+            <button disabled={players.length === 0} onClick={onTidyLayout} type="button">
+              Tidy windows
+            </button>
+          </div>
+        </section>
 
-            <div className={styles.settingsResetRow}>
-              <button onClick={onResetLayout} type="button">
-                Reset Layout
-              </button>
-            </div>
-          </section>
-        </div>
-
-        <div className={styles.settingsModalFooter}>
-          <p>{feedback ?? "Changes are applied immediately and saved to localStorage."}</p>
-        </div>
+        <section>
+          <h3>Chat</h3>
+          <Field label="Open on load">
+            <select
+              onChange={(event) => onSetDefaultChat(event.target.value || null)}
+              value={defaultChatPlayerId ?? ""}
+            >
+              <option value="">Last chat used</option>
+              {players.map((player) => (
+                <option key={player.id} value={player.id}>
+                  {player.channel}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Switch chat when I select a stream">
+            <input
+              checked={settings.chatFollowsSelection}
+              onChange={(event) => onUpdateSettings({ chatFollowsSelection: event.target.checked })}
+              type="checkbox"
+            />
+          </Field>
+        </section>
       </div>
-    </div>
+    </dialog>
   );
 }

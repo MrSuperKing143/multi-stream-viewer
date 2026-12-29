@@ -1,54 +1,26 @@
-const FALLBACK_PARENT_DOMAINS = ["localhost"];
+export const TWITCH_EMBED_SCRIPT_SRC = "https://player.twitch.tv/js/embed/v1.js";
 
-function sanitizeParentDomain(value: string) {
+function toHostname(value: string) {
   return value
     .trim()
     .toLowerCase()
     .replace(/^https?:\/\//, "")
-    .replace(/\/.*$/, "");
+    .replace(/[:/].*$/, "");
 }
 
-export function normalizeParentDomains(value: string[] | string | null | undefined) {
-  const rawValues = Array.isArray(value)
-    ? value
-    : typeof value === "string"
-      ? value.split(/[\s,]+/)
-      : [];
-
-  const domains = rawValues
-    .map(sanitizeParentDomain)
-    .filter(Boolean)
-    .filter((domain, index, all) => all.indexOf(domain) === index);
-
-  return domains.length > 0 ? domains : [...FALLBACK_PARENT_DOMAINS];
-}
-
-export const TWITCH_EMBED_SCRIPT_SRC = "https://player.twitch.tv/js/embed/v1.js";
-
-export const TWITCH_DEFAULT_PARENT_DOMAINS = normalizeParentDomains(
-  process.env.NEXT_PUBLIC_TWITCH_PARENTS,
-);
-
-export function resolveParentDomains() {
-  const currentHost =
-    typeof window === "undefined"
-      ? null
-      : sanitizeParentDomain(window.location.hostname);
-
-  return normalizeParentDomains([
-    ...(currentHost ? [currentHost] : []),
-    ...TWITCH_DEFAULT_PARENT_DOMAINS,
-  ]);
+/**
+ * Hostnames Twitch should allow to embed it: the one being visited, then any in
+ * NEXT_PUBLIC_TWITCH_PARENTS (needed only if this page is itself in an iframe).
+ */
+export function resolveParentDomains(
+  hostname = window.location.hostname,
+  configured = process.env.NEXT_PUBLIC_TWITCH_PARENTS ?? "",
+) {
+  const domains = [hostname, ...configured.split(/[\s,]+/)].map(toHostname).filter(Boolean);
+  return domains.length > 0 ? [...new Set(domains)] : ["localhost"];
 }
 
 export function buildTwitchChatUrl(channel: string) {
-  const params = new URLSearchParams();
-
-  resolveParentDomains().forEach((domain) => {
-    params.append("parent", domain);
-  });
-
-  params.set("darkpopout", "");
-
-  return `https://www.twitch.tv/embed/${channel}/chat?${params.toString()}`;
+  const params = resolveParentDomains().map((domain) => `parent=${encodeURIComponent(domain)}`);
+  return `https://www.twitch.tv/embed/${channel}/chat?${params.join("&")}&darkpopout`;
 }

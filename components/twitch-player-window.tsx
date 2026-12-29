@@ -1,174 +1,132 @@
 "use client";
 
-import { useState, type FocusEvent } from "react";
 import { Rnd } from "react-rnd";
 
+import { CloseIcon, FocusLayoutIcon, HideIcon } from "@/components/control-icons";
 import { useTwitchPlayer } from "@/hooks/use-twitch-player";
-import { TWITCH_MIN_PLAYER_SIZE } from "@/lib/viewer-state";
+import { cn } from "@/lib/cn";
+import { MIN_PLAYER_SIZE } from "@/lib/layout";
+import styles from "@/styles/twitch-player-window.module.scss";
 import type {
-  PlayerLayout,
-  PlayerRuntimeState,
-  TwitchPlayerController,
+  LayoutMode,
+  PlayerPreferences,
+  PlayerRuntime,
+  Rect,
   ViewerPlayer,
 } from "@/types/viewer";
-import { cn } from "@/lib/cn";
-import styles from "@/styles/twitch-player-window.module.scss";
 
 interface TwitchPlayerWindowProps {
   player: ViewerPlayer;
+  runtime: PlayerRuntime | undefined;
+  rect: Rect;
   zIndex: number;
+  layoutMode: LayoutMode;
   selected: boolean;
-  activeChat: boolean;
-  activeAudio: boolean;
+  audible: boolean;
+  /** Grid step while dragging, or null to move freely. */
+  gridStep: number | null;
   reloadToken: number;
-  snapToGrid: boolean;
-  gridSize: number;
-  onSelect: (playerId: string) => void;
-  onRemove: (playerId: string) => void;
-  onLayoutChange: (playerId: string, layout: Partial<PlayerLayout>) => void;
-  onRuntimeChange: (playerId: string, runtime: PlayerRuntimeState) => void;
-  onControllerChange: (
-    playerId: string,
-    controller: TwitchPlayerController | null,
-  ) => void;
+  onFocus: () => void;
+  onHide: () => void;
+  onPlace: (rect: Rect) => void;
+  onPreferences: (preferences: Partial<PlayerPreferences>) => void;
+  onReload: () => void;
+  onRemove: () => void;
+  onRuntime: (runtime: PlayerRuntime | null) => void;
+  onSelect: () => void;
 }
 
 export function TwitchPlayerWindow({
   player,
+  runtime,
+  rect,
   zIndex,
+  layoutMode,
   selected,
-  activeChat,
-  activeAudio,
+  audible,
+  gridStep,
   reloadToken,
-  snapToGrid,
-  gridSize,
-  onSelect,
+  onFocus,
+  onHide,
+  onPlace,
+  onPreferences,
+  onReload,
   onRemove,
-  onLayoutChange,
-  onRuntimeChange,
-  onControllerChange,
+  onRuntime,
+  onSelect,
 }: TwitchPlayerWindowProps) {
-  const { hostRef, status } = useTwitchPlayer({
-    channel: player.channel,
+  const { channel } = player;
+  const hostRef = useTwitchPlayer({
+    channel,
     preferences: player.preferences,
     reloadToken,
-    onStateChange: (runtime) => onRuntimeChange(player.id, runtime),
-    onControllerChange: (controller) => onControllerChange(player.id, controller),
+    onRuntime,
+    onPreferences,
   });
-  const [hovered, setHovered] = useState(false);
-  const [dragging, setDragging] = useState(false);
-  const [resizing, setResizing] = useState(false);
-  const [focusWithin, setFocusWithin] = useState(false);
-  const headerVisible = hovered || dragging || resizing || focusWithin;
-
-  function handleChromeBlur(event: FocusEvent<HTMLDivElement>) {
-    if (event.currentTarget.contains(event.relatedTarget)) {
-      return;
-    }
-
-    setFocusWithin(false);
-  }
+  const movable = layoutMode === "free";
+  const step: [number, number] | undefined = gridStep ? [gridStep, gridStep] : undefined;
+  const status = runtime?.status ?? "loading";
 
   return (
     <Rnd
       bounds="parent"
-      className={cn(styles.streamWindow, selected && styles.streamWindowSelected)}
-      dragHandleClassName={styles.streamWindowHeader}
-      dragGrid={snapToGrid ? [gridSize, gridSize] : undefined}
-      enableUserSelectHack={false}
-      minHeight={TWITCH_MIN_PLAYER_SIZE.height}
-      minWidth={TWITCH_MIN_PLAYER_SIZE.width}
-      onPointerEnter={() => setHovered(true)}
-      onPointerLeave={() => setHovered(false)}
-      onDragStart={() => {
-        setDragging(true);
-        onSelect(player.id);
+      className={cn(
+        styles.window,
+        movable && styles.windowMovable,
+        status !== "loading" && status !== "starting" && styles.windowStarted,
+        audible && styles.windowAudible,
+        selected && styles.windowSelected,
+      )}
+      disableDragging={!movable}
+      dragGrid={step}
+      dragHandleClassName={styles.header}
+      cancel="button"
+      enableResizing={movable}
+      minHeight={movable ? MIN_PLAYER_SIZE.height : undefined}
+      minWidth={movable ? MIN_PLAYER_SIZE.width : undefined}
+      onDragStart={onSelect}
+      onDragStop={(_, { x, y }) => {
+        // A plain click on the header also ends a "drag".
+        if (x !== rect.x || y !== rect.y) {
+          onPlace({ ...rect, x, y });
+        }
       }}
-      onDragStop={(_, data) => {
-        setDragging(false);
-        onLayoutChange(player.id, {
-          x: data.x,
-          y: data.y,
-        });
-      }}
-      onMouseDown={() => onSelect(player.id)}
-      onResizeStart={() => {
-        setResizing(true);
-        onSelect(player.id);
-      }}
-      onResizeStop={(_, __, ref, ___, position) => {
-        setResizing(false);
-        onLayoutChange(player.id, {
-          x: position.x,
-          y: position.y,
-          width: ref.offsetWidth,
-          height: ref.offsetHeight,
-        });
-      }}
-      position={{
-        x: player.layout.x,
-        y: player.layout.y,
-      }}
-      resizeGrid={snapToGrid ? [gridSize, gridSize] : undefined}
-      size={{
-        width: player.layout.width,
-        height: player.layout.height,
-      }}
-      style={{
-        zIndex,
-      }}
+      onResizeStart={onSelect}
+      onResizeStop={(_, __, element, ___, position) =>
+        onPlace({ ...position, width: element.offsetWidth, height: element.offsetHeight })
+      }
+      position={{ x: rect.x, y: rect.y }}
+      resizeGrid={step}
+      size={{ width: rect.width, height: rect.height }}
+      style={{ zIndex }}
     >
-      <div
-        className={styles.streamWindowChrome}
-        onBlurCapture={handleChromeBlur}
-        onFocusCapture={() => setFocusWithin(true)}
-      >
-        <div
-          className={cn(
-            styles.streamWindowHeader,
-            headerVisible && styles.streamWindowHeaderVisible,
-          )}
-        >
-          <button
-            className={styles.streamWindowTitle}
-            onClick={() => onSelect(player.id)}
-            type="button"
-          >
-            {player.channel}
-          </button>
-          <div className={styles.streamWindowMarkers}>
-            {activeAudio ? <span className={styles.statusPill}>Audio</span> : null}
-            {activeChat ? (
-              <span className={cn(styles.statusPill, styles.statusPillChat)}>Chat</span>
-            ) : null}
-            {selected ? (
-              <span className={cn(styles.statusPill, styles.statusPillSelected)}>
-                Selected
-              </span>
-            ) : null}
-          </div>
-          <button
-            aria-label={`Remove ${player.channel}`}
-            className={styles.windowIconButton}
-            onClick={() => onRemove(player.id)}
-            type="button"
-          >
-            Close
+      {status === "loading" ? <p className={styles.loading}>Loading {channel}</p> : null}
+
+      <div className={styles.embed} ref={hostRef} />
+
+      {/* Only for errors: covering a player that is slow to start would stop it. */}
+      {status === "error" ? (
+        <div className={styles.problem} role="alert">
+          <p>{runtime?.error}</p>
+          <button onClick={onReload} type="button">
+            Reload
           </button>
         </div>
-        <div className={styles.streamWindowBody}>
-          <div className={styles.twitchEmbedHost} ref={hostRef} />
-          {status.loading ? (
-            <div className={styles.streamWindowOverlay}>
-              <span>Loading {player.channel}…</span>
-            </div>
-          ) : null}
-          {status.error ? (
-            <div className={cn(styles.streamWindowOverlay, styles.streamWindowOverlayError)}>
-              <span>{status.error}</span>
-            </div>
-          ) : null}
-        </div>
+      ) : null}
+
+      <div className={styles.header}>
+        <span className={styles.name}>{channel}</span>
+        {layoutMode === "focus" && selected ? null : (
+          <button aria-label={`Focus ${channel}`} onClick={onFocus} title="Focus" type="button">
+            <FocusLayoutIcon />
+          </button>
+        )}
+        <button aria-label={`Hide window for ${channel}`} onClick={onHide} title="Hide" type="button">
+          <HideIcon />
+        </button>
+        <button aria-label={`Remove ${channel}`} onClick={onRemove} title="Remove" type="button">
+          <CloseIcon />
+        </button>
       </div>
     </Rnd>
   );

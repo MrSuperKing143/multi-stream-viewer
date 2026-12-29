@@ -1,719 +1,362 @@
+import {
+  arrange,
+  clamp,
+  clampRect,
+  DEFAULT_PLAYER_SIZE,
+  findOpenRect,
+  fitRect,
+  gridRects,
+  snapRect,
+} from "@/lib/layout";
 import type {
-  PlayerLayout,
-  ViewerPersistedState,
+  PlayerPreferences,
+  Rect,
+  Size,
   ViewerPlayer,
   ViewerSettings,
+  ViewerState,
 } from "@/types/viewer";
 
-export const TWITCH_MIN_PLAYER_SIZE = {
-  width: 400,
-  height: 300,
-};
+export const GRID_SIZE_RANGE = { min: 8, max: 96 };
 
-export const DEFAULT_PLAYER_SIZE = {
-  width: 480,
-  height: 300,
-};
-
-export const DEFAULT_VIEWER_SETTINGS: ViewerSettings = {
+export const DEFAULT_SETTINGS: ViewerSettings = {
+  layoutMode: "grid",
   snapToGrid: false,
   gridSize: 24,
   showGrid: true,
-  streamStackOrder: "bottom-above-top",
+  stackOrder: "last-on-top",
+  chatFollowsSelection: false,
+  sidebarOpen: true,
 };
 
-export const DEFAULT_RUNTIME_STATUS = {
-  ready: false,
-  loading: true,
-  muted: true,
-  volume: 0.2,
+export const DEFAULT_PREFERENCES: PlayerPreferences = {
+  muted: false,
+  volume: 0.1,
   paused: false,
+  hidden: false,
   quality: "",
-  error: null,
 };
 
-interface CanvasSize {
-  width: number;
-  height: number;
-}
+const FALLBACK_CANVAS: Size = { width: 1280, height: 720 };
 
-function clamp(value: number, min: number, max: number) {
-  return Math.min(Math.max(value, min), max);
-}
-
-function normalizeQuality(value: unknown) {
-  return typeof value === "string" ? value.trim() : "";
-}
-
-function createPlayerId() {
-  return `stream-${Math.random().toString(36).slice(2, 10)}`;
-}
-
-export function normalizeChannelInput(value: string) {
-  const trimmed = value
-    .trim()
-    .replace(/^https?:\/\/(www\.)?twitch\.tv\//i, "")
-    .replace(/^@/, "")
-    .replace(/\/$/, "");
-
-  const channel = trimmed.split(/[/?#]/)[0] ?? "";
-
-  if (!/^[a-zA-Z0-9_]{3,25}$/.test(channel)) {
-    return null;
-  }
-
-  return channel.toLowerCase();
-}
-
-function createPlayerLayout(index: number): PlayerLayout {
-  const offset = (index % 6) * 36;
-  return {
-    x: 32 + offset,
-    y: 32 + offset,
-    width: DEFAULT_PLAYER_SIZE.width,
-    height: DEFAULT_PLAYER_SIZE.height,
-    zIndex: index + 1,
-  };
-}
-
-function createViewerPlayer(channel: string, index: number): ViewerPlayer {
-  return {
-    id: createPlayerId(),
-    channel,
-    layout: createPlayerLayout(index),
-    preferences: {
-      muted: false,
-      volume: 0.1,
-      paused: false,
-      hidden: false,
-      quality: "",
-    },
-  };
-}
-
-function nextPlayerOrder(players: ViewerPlayer[]) {
-  return players.reduce((max, player) => Math.max(max, player.layout.zIndex), 0) + 1;
-}
-
-function normalizePlayerOrder(players: ViewerPlayer[]) {
-  const orderById = new Map(
-    [...players]
-      .sort((left, right) => {
-        const orderDelta = left.layout.zIndex - right.layout.zIndex;
-        if (orderDelta !== 0) {
-          return orderDelta;
-        }
-
-        return left.channel.localeCompare(right.channel);
-      })
-      .map((player, index) => [player.id, index + 1]),
-  );
-
-  return players.map((player) => ({
-    ...player,
-    layout: {
-      ...player.layout,
-      zIndex: orderById.get(player.id) ?? player.layout.zIndex,
-    },
-  }));
-}
-
-function cleanLayout(value: Partial<PlayerLayout> | undefined, fallback: PlayerLayout): PlayerLayout {
-  const nextWidth = Number(value?.width ?? fallback.width);
-  const nextHeight = Number(value?.height ?? fallback.height);
-  const nextZIndex = Number(value?.zIndex ?? fallback.zIndex);
-
-  return {
-    x: clamp(Number(value?.x ?? fallback.x), 0, 9999),
-    y: clamp(Number(value?.y ?? fallback.y), 0, 9999),
-    width:
-      Number.isFinite(nextWidth) && nextWidth >= TWITCH_MIN_PLAYER_SIZE.width
-        ? nextWidth
-        : fallback.width,
-    height:
-      Number.isFinite(nextHeight) && nextHeight >= TWITCH_MIN_PLAYER_SIZE.height
-        ? nextHeight
-        : fallback.height,
-    zIndex:
-      Number.isFinite(nextZIndex) && nextZIndex >= 1 ? Math.floor(nextZIndex) : fallback.zIndex,
-  };
-}
-
-function cleanCanvasSize(value: CanvasSize | undefined) {
-  const width = Math.round(Number(value?.width));
-  const height = Math.round(Number(value?.height));
-
-  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
-    return null;
-  }
-
-  return { width, height } satisfies CanvasSize;
-}
-
-function areLayoutsEqual(left: PlayerLayout, right: PlayerLayout) {
-  return (
-    left.x === right.x &&
-    left.y === right.y &&
-    left.width === right.width &&
-    left.height === right.height &&
-    left.zIndex === right.zIndex
-  );
-}
-
-function scaleLayoutToCanvas(
-  layout: PlayerLayout,
-  previousCanvas: CanvasSize,
-  nextCanvas: CanvasSize,
-) {
-  const widthRatio = nextCanvas.width / previousCanvas.width;
-  const heightRatio = nextCanvas.height / previousCanvas.height;
-  const nextWidthScale =
-    widthRatio > 1 && layout.width <= TWITCH_MIN_PLAYER_SIZE.width
-      ? 1
-      : Math.max(widthRatio, TWITCH_MIN_PLAYER_SIZE.width / layout.width);
-  const nextHeightScale =
-    heightRatio > 1 && layout.height <= TWITCH_MIN_PLAYER_SIZE.height
-      ? 1
-      : Math.max(heightRatio, TWITCH_MIN_PLAYER_SIZE.height / layout.height);
-  const nextWidth = Math.round(layout.width * nextWidthScale);
-  const nextHeight = Math.round(layout.height * nextHeightScale);
-  const maxX = Math.max(nextCanvas.width - nextWidth, 0);
-  const maxY = Math.max(nextCanvas.height - nextHeight, 0);
-  const rightDistance = previousCanvas.width - (layout.x + layout.width);
-  const bottomDistance = previousCanvas.height - (layout.y + layout.height);
-  const anchorRight = rightDistance < layout.x;
-  const anchorBottom = bottomDistance < layout.y;
-  const nextX = anchorRight
-    ? nextCanvas.width - nextWidth - rightDistance
-    : layout.x;
-  const nextY = anchorBottom
-    ? nextCanvas.height - nextHeight - bottomDistance
-    : layout.y;
-
-  return cleanLayout(
-    {
-      x: clamp(Math.round(nextX), 0, maxX),
-      y: clamp(Math.round(nextY), 0, maxY),
-      width: nextWidth,
-      height: nextHeight,
-      zIndex: layout.zIndex,
-    },
-    layout,
-  );
-}
-
-export function createDefaultViewerState(): ViewerPersistedState {
+export function createDefaultState(): ViewerState {
   return {
     players: [],
+    canvas: null,
     selectedPlayerId: null,
-    selectedChatPlayerId: null,
+    chatPlayerId: null,
     defaultChatPlayerId: null,
-    activeAudioPlayerId: null,
-    settings: { ...DEFAULT_VIEWER_SETTINGS },
-  };
-}
-
-export function sanitizeViewerState(input: unknown): ViewerPersistedState | null {
-  if (!input || typeof input !== "object") {
-    return null;
-  }
-
-  const value = input as Partial<ViewerPersistedState>;
-  const safePlayers = Array.isArray(value.players)
-    ? value.players
-        .map((player, index) => {
-          if (!player || typeof player !== "object") {
-            return null;
-          }
-
-          const fallbackLayout = createPlayerLayout(index);
-          const channel = normalizeChannelInput(String(player.channel ?? ""));
-
-          if (!channel) {
-            return null;
-          }
-
-          return {
-            id:
-              typeof player.id === "string" && player.id.trim().length > 0
-                ? player.id
-                : createPlayerId(),
-            channel,
-            layout: cleanLayout(player.layout, fallbackLayout),
-            preferences: {
-              muted: Boolean(player.preferences?.muted ?? index !== 0),
-              volume: clamp(
-                Number(player.preferences?.volume ?? (index === 0 ? 0.85 : 0.35)),
-                0,
-                1,
-              ),
-              paused: Boolean(player.preferences?.paused),
-              hidden: Boolean(player.preferences?.hidden),
-              quality: normalizeQuality(player.preferences?.quality),
-            },
-          } satisfies ViewerPlayer;
-        })
-        .filter((player): player is ViewerPlayer => Boolean(player))
-    : [];
-  const orderedPlayers = normalizePlayerOrder(safePlayers);
-
-  const safeSettings = {
-    snapToGrid: Boolean(value.settings?.snapToGrid),
-    gridSize: clamp(Number(value.settings?.gridSize ?? DEFAULT_VIEWER_SETTINGS.gridSize), 8, 96),
-    showGrid:
-      value.settings?.showGrid === undefined
-        ? DEFAULT_VIEWER_SETTINGS.showGrid
-        : Boolean(value.settings.showGrid),
-    streamStackOrder:
-      value.settings?.streamStackOrder === "top-above-bottom"
-        ? "top-above-bottom"
-        : DEFAULT_VIEWER_SETTINGS.streamStackOrder,
-  };
-
-  const ids = new Set(safePlayers.map((player) => player.id));
-  const firstId = orderedPlayers[0]?.id ?? null;
-
-  const resolveId = (candidate: string | null | undefined) =>
-    candidate && ids.has(candidate) ? candidate : firstId;
-
-  return {
-    players: orderedPlayers,
-    selectedPlayerId: resolveId(value.selectedPlayerId),
-    selectedChatPlayerId: resolveId(value.selectedChatPlayerId),
-    defaultChatPlayerId: resolveId(value.defaultChatPlayerId),
-    activeAudioPlayerId: resolveId(value.activeAudioPlayerId),
-    settings: safeSettings,
+    settings: { ...DEFAULT_SETTINGS },
   };
 }
 
 export type ViewerAction =
-  | { type: "hydrate"; state: ViewerPersistedState }
   | { type: "add-players"; channels: string[] }
   | { type: "remove-player"; playerId: string }
-  | { type: "reorder-player"; playerId: string; direction: -1 | 1 }
-  | { type: "update-layout"; playerId: string; layout: Partial<PlayerLayout> }
-  | {
-      type: "resize-canvas";
-      sourceCanvas: CanvasSize;
-      nextCanvas: CanvasSize;
-      sourceLayouts: Record<string, PlayerLayout>;
-    }
-  | { type: "select-player"; playerId: string | null }
-  | { type: "set-chat-player"; playerId: string | null }
+  | { type: "move-player"; playerId: string; direction: -1 | 1 }
+  | { type: "select-player"; playerId: string }
+  | { type: "set-preferences"; playerId: string; preferences: Partial<PlayerPreferences> }
+  | { type: "set-all-preferences"; preferences: Partial<PlayerPreferences> }
+  /** Mutes everything except one stream. */
+  | { type: "solo-player"; playerId: string }
+  | { type: "set-chat"; playerId: string }
   | { type: "cycle-chat"; direction: -1 | 1 }
-  | { type: "set-default-chat-player"; playerId: string | null }
-  | { type: "set-active-audio-player"; playerId: string | null }
-  | {
-      type: "set-player-preferences";
-      playerId: string;
-      preferences: Partial<ViewerPlayer["preferences"]>;
-    }
-  | { type: "mute-all" }
-  | { type: "pause-all" }
-  | { type: "play-selected" }
-  | { type: "unmute-selected" }
-  | { type: "solo-selected" }
-  | { type: "sync-chat-to-selected" }
+  | { type: "set-default-chat"; playerId: string | null }
   | { type: "update-settings"; settings: Partial<ViewerSettings> }
-  | { type: "reset-layout" };
+  /** The canvas was measured. Only matters for state saved without a canvas size. */
+  | { type: "adopt-canvas"; canvas: Size }
+  /** A window was dragged or resized in the Free layout. */
+  | { type: "place-player"; playerId: string; rect: Rect; canvas: Size }
+  /** Replaces the Free layout with an even grid. */
+  | { type: "tidy-layout"; canvas: Size };
 
-function selectFallbackPlayerId(players: ViewerPlayer[], preferredId?: string | null) {
-  if (preferredId && players.some((player) => player.id === preferredId)) {
-    return preferredId;
-  }
-
-  return players[0]?.id ?? null;
+/** Re-saves every Free position against `canvas`, so rects and canvas agree. */
+function rebase(state: ViewerState, canvas: Size): ViewerState {
+  return {
+    ...state,
+    canvas,
+    players: state.players.map((player) => ({
+      ...player,
+      rect: fitRect(player.rect, state.canvas, canvas),
+    })),
+  };
 }
 
-export function viewerReducer(
-  state: ViewerPersistedState,
-  action: ViewerAction,
-): ViewerPersistedState {
+function updatePreferences(
+  player: ViewerPlayer,
+  preferences: Partial<PlayerPreferences>,
+): ViewerPlayer {
+  const next = { ...player.preferences, ...preferences };
+  next.volume = clamp(next.volume, 0, 1);
+
+  const changed = (Object.keys(next) as Array<keyof PlayerPreferences>).some(
+    (key) => next[key] !== player.preferences[key],
+  );
+
+  return changed ? { ...player, preferences: next } : player;
+}
+
+function withPlayers(
+  state: ViewerState,
+  update: (player: ViewerPlayer) => ViewerPlayer,
+): ViewerState {
+  const players = state.players.map(update);
+  return players.some((player, index) => player !== state.players[index])
+    ? { ...state, players }
+    : state;
+}
+
+function hasPlayer(state: ViewerState, playerId: string | null) {
+  return state.players.some((player) => player.id === playerId);
+}
+
+export function viewerReducer(state: ViewerState, action: ViewerAction): ViewerState {
   switch (action.type) {
-    case "hydrate":
-      return action.state;
-
     case "add-players": {
-      const nextPlayers = [...state.players];
-      let nextSelectedId = state.selectedPlayerId;
-      let nextChatId = state.selectedChatPlayerId;
-      let nextDefaultChatId = state.defaultChatPlayerId;
-      let nextActiveAudioId = state.activeAudioPlayerId;
+      const canvas = state.canvas ?? FALLBACK_CANVAS;
+      const players = [...state.players];
 
-      action.channels.forEach((rawChannel) => {
-        const channel = normalizeChannelInput(rawChannel);
-
-        if (!channel) {
-          return;
+      for (const channel of action.channels) {
+        if (players.some((player) => player.channel === channel)) {
+          continue;
         }
 
-        const existingPlayer = nextPlayers.find((player) => player.channel === channel);
-
-        if (existingPlayer) {
-          nextSelectedId = existingPlayer.id;
-          return;
-        }
-
-        const player = createViewerPlayer(channel, nextPlayers.length);
-        player.layout.zIndex = nextPlayerOrder(nextPlayers);
-        nextPlayers.push(player);
-        nextSelectedId = player.id;
-
-        if (!nextChatId) {
-          nextChatId = player.id;
-        }
-
-        if (!nextDefaultChatId) {
-          nextDefaultChatId = player.id;
-        }
-
-        if (!nextActiveAudioId) {
-          nextActiveAudioId = player.id;
-        }
-      });
+        players.push({
+          // A channel can only be added once, so its name is a stable id.
+          id: channel,
+          channel,
+          rect: findOpenRect(
+            players.map((player) => player.rect),
+            canvas,
+          ),
+          preferences: { ...DEFAULT_PREFERENCES },
+        });
+      }
 
       return {
         ...state,
-        players: nextPlayers,
-        selectedPlayerId: nextSelectedId,
-        selectedChatPlayerId: nextChatId,
-        defaultChatPlayerId: nextDefaultChatId,
-        activeAudioPlayerId: nextActiveAudioId,
+        players,
+        selectedPlayerId: state.selectedPlayerId ?? players[0]?.id ?? null,
+        chatPlayerId: state.chatPlayerId ?? players[0]?.id ?? null,
       };
     }
 
     case "remove-player": {
-      const nextPlayers = normalizePlayerOrder(
-        state.players.filter((player) => player.id !== action.playerId),
-      );
-      const fallbackId = nextPlayers[0]?.id ?? null;
+      const index = state.players.findIndex((player) => player.id === action.playerId);
+
+      if (index < 0) {
+        return state;
+      }
+
+      const players = state.players.filter((player) => player.id !== action.playerId);
+      const neighbour = (players[index] ?? players[index - 1])?.id ?? null;
+      const replace = (id: string | null, replacement: string | null) =>
+        id === action.playerId ? replacement : id;
+      const defaultChatPlayerId = replace(state.defaultChatPlayerId, null);
 
       return {
         ...state,
-        players: nextPlayers,
-        selectedPlayerId: selectFallbackPlayerId(nextPlayers, state.selectedPlayerId === action.playerId ? fallbackId : state.selectedPlayerId),
-        selectedChatPlayerId: selectFallbackPlayerId(nextPlayers, state.selectedChatPlayerId === action.playerId ? state.defaultChatPlayerId : state.selectedChatPlayerId),
-        defaultChatPlayerId: selectFallbackPlayerId(nextPlayers, state.defaultChatPlayerId === action.playerId ? fallbackId : state.defaultChatPlayerId),
-        activeAudioPlayerId: selectFallbackPlayerId(nextPlayers, state.activeAudioPlayerId === action.playerId ? fallbackId : state.activeAudioPlayerId),
+        players,
+        selectedPlayerId: replace(state.selectedPlayerId, neighbour),
+        chatPlayerId: replace(state.chatPlayerId, defaultChatPlayerId ?? neighbour),
+        defaultChatPlayerId,
       };
     }
 
-    case "reorder-player": {
-      const orderedPlayers = [...state.players].sort(
-        (left, right) => left.layout.zIndex - right.layout.zIndex,
-      );
-      const index = orderedPlayers.findIndex((player) => player.id === action.playerId);
-      const targetIndex = index + action.direction;
+    case "move-player": {
+      const from = state.players.findIndex((player) => player.id === action.playerId);
+      const to = from + action.direction;
 
-      if (index < 0 || targetIndex < 0 || targetIndex >= orderedPlayers.length) {
+      if (from < 0 || to < 0 || to >= state.players.length) {
         return state;
       }
 
-      const currentPlayer = orderedPlayers[index];
-      const targetPlayer = orderedPlayers[targetIndex];
-
-      if (!currentPlayer || !targetPlayer) {
-        return state;
-      }
-
-      return {
-        ...state,
-        players: state.players.map((player) => {
-          if (player.id === currentPlayer.id) {
-            return {
-              ...player,
-              layout: {
-                ...player.layout,
-                zIndex: targetPlayer.layout.zIndex,
-              },
-            };
-          }
-
-          if (player.id === targetPlayer.id) {
-            return {
-              ...player,
-              layout: {
-                ...player.layout,
-                zIndex: currentPlayer.layout.zIndex,
-              },
-            };
-          }
-
-          return player;
-        }),
-      };
-    }
-
-    case "update-layout":
-      return {
-        ...state,
-        players: state.players.map((player) =>
-          player.id === action.playerId
-            ? {
-                ...player,
-                layout: cleanLayout(
-                  { ...player.layout, ...action.layout },
-                  player.layout,
-                ),
-              }
-            : player,
-        ),
-      };
-
-    case "resize-canvas": {
-      const sourceCanvas = cleanCanvasSize(action.sourceCanvas);
-      const nextCanvas = cleanCanvasSize(action.nextCanvas);
-
-      if (
-        !sourceCanvas ||
-        !nextCanvas ||
-        (sourceCanvas.width === nextCanvas.width &&
-          sourceCanvas.height === nextCanvas.height)
-      ) {
-        return state;
-      }
-
-      let changed = false;
-
-      const nextPlayers = state.players.map((player) => {
-        const sourceLayout = action.sourceLayouts[player.id] ?? player.layout;
-        const nextLayout = scaleLayoutToCanvas(
-          sourceLayout,
-          sourceCanvas,
-          nextCanvas,
-        );
-
-        if (areLayoutsEqual(player.layout, nextLayout)) {
-          return player;
-        }
-
-        changed = true;
-
-        return {
-          ...player,
-          layout: nextLayout,
-        };
-      });
-
-      return changed
-        ? {
-            ...state,
-            players: nextPlayers,
-          }
-        : state;
+      const players = [...state.players];
+      [players[from], players[to]] = [players[to], players[from]];
+      return { ...state, players };
     }
 
     case "select-player":
-      return {
-        ...state,
-        selectedPlayerId: selectFallbackPlayerId(state.players, action.playerId),
-      };
+      return hasPlayer(state, action.playerId)
+        ? {
+            ...state,
+            selectedPlayerId: action.playerId,
+            chatPlayerId: state.settings.chatFollowsSelection
+              ? action.playerId
+              : state.chatPlayerId,
+          }
+        : state;
 
-    case "set-chat-player":
-      return {
-        ...state,
-        selectedChatPlayerId: selectFallbackPlayerId(state.players, action.playerId),
-      };
+    case "set-preferences":
+      return withPlayers(state, (player) =>
+        player.id === action.playerId ? updatePreferences(player, action.preferences) : player,
+      );
+
+    case "set-all-preferences":
+      return withPlayers(state, (player) => updatePreferences(player, action.preferences));
+
+    case "solo-player":
+      return withPlayers(state, (player) =>
+        updatePreferences(player, { muted: player.id !== action.playerId }),
+      );
+
+    case "set-chat":
+      return hasPlayer(state, action.playerId)
+        ? { ...state, chatPlayerId: action.playerId }
+        : state;
 
     case "cycle-chat": {
-      if (state.players.length === 0) {
-        return state;
-      }
+      const count = state.players.length;
+      const index = state.players.findIndex((player) => player.id === state.chatPlayerId);
 
-      const currentIndex = state.players.findIndex(
-        (player) => player.id === state.selectedChatPlayerId,
-      );
-      const nextIndex =
-        currentIndex >= 0
-          ? (currentIndex + action.direction + state.players.length) % state.players.length
-          : 0;
-
-      return {
-        ...state,
-        selectedChatPlayerId: state.players[nextIndex]?.id ?? null,
-      };
+      return count === 0
+        ? state
+        : {
+            ...state,
+            chatPlayerId: state.players[(Math.max(index, 0) + action.direction + count) % count].id,
+          };
     }
 
-    case "set-default-chat-player":
+    case "set-default-chat":
       return {
         ...state,
-        defaultChatPlayerId: selectFallbackPlayerId(state.players, action.playerId),
-      };
-
-    case "set-active-audio-player":
-      return {
-        ...state,
-        activeAudioPlayerId: selectFallbackPlayerId(state.players, action.playerId),
-        players: state.players.map((player) =>
-          player.id === action.playerId
-            ? {
-                ...player,
-                preferences: {
-                  ...player.preferences,
-                  muted: false,
-                },
-              }
-            : player,
-        ),
-      };
-
-    case "set-player-preferences":
-      {
-        let changed = false;
-
-        const nextPlayers = state.players.map((player) => {
-          if (player.id !== action.playerId) {
-            return player;
-          }
-
-          const nextPreferences = {
-            ...player.preferences,
-            ...action.preferences,
-            volume:
-              action.preferences.volume === undefined
-                ? player.preferences.volume
-                : clamp(action.preferences.volume, 0, 1),
-            quality:
-              action.preferences.quality === undefined
-                ? player.preferences.quality
-                : normalizeQuality(action.preferences.quality),
-          };
-
-          if (
-            player.preferences.muted === nextPreferences.muted &&
-            player.preferences.volume === nextPreferences.volume &&
-            player.preferences.paused === nextPreferences.paused &&
-            player.preferences.hidden === nextPreferences.hidden &&
-            player.preferences.quality === nextPreferences.quality
-          ) {
-            return player;
-          }
-
-          changed = true;
-
-          return {
-            ...player,
-            preferences: nextPreferences,
-          };
-        });
-
-        return changed
-          ? {
-              ...state,
-              players: nextPlayers,
-            }
-          : state;
-      }
-
-    case "mute-all":
-      return {
-        ...state,
-        players: state.players.map((player) => ({
-          ...player,
-          preferences: {
-            ...player.preferences,
-            muted: true,
-          },
-        })),
-      };
-
-    case "pause-all":
-      return {
-        ...state,
-        players: state.players.map((player) => ({
-          ...player,
-          preferences: {
-            ...player.preferences,
-            paused: true,
-          },
-        })),
-      };
-
-    case "play-selected":
-      return {
-        ...state,
-        players: state.players.map((player) =>
-          player.id === state.selectedPlayerId
-            ? {
-                ...player,
-                preferences: {
-                  ...player.preferences,
-                  paused: false,
-                },
-              }
-            : player,
-        ),
-      };
-
-    case "unmute-selected":
-      return {
-        ...state,
-        activeAudioPlayerId: state.selectedPlayerId ?? state.activeAudioPlayerId,
-        players: state.players.map((player) =>
-          player.id === state.selectedPlayerId
-            ? {
-                ...player,
-                preferences: {
-                  ...player.preferences,
-                  muted: false,
-                },
-              }
-            : player,
-        ),
-      };
-
-    case "solo-selected":
-      return {
-        ...state,
-        activeAudioPlayerId: state.selectedPlayerId,
-        players: state.players.map((player) => ({
-          ...player,
-          preferences: {
-            ...player.preferences,
-            muted: player.id !== state.selectedPlayerId,
-            paused:
-              player.id === state.selectedPlayerId
-                ? false
-                : player.preferences.paused,
-          },
-        })),
-      };
-
-    case "sync-chat-to-selected":
-      return {
-        ...state,
-        selectedChatPlayerId: selectFallbackPlayerId(
-          state.players,
-          state.selectedPlayerId,
-        ),
+        defaultChatPlayerId: hasPlayer(state, action.playerId) ? action.playerId : null,
       };
 
     case "update-settings":
-      return {
-        ...state,
-        settings: {
-          ...state.settings,
-          ...action.settings,
-          gridSize:
-            action.settings.gridSize === undefined
-              ? state.settings.gridSize
-              : clamp(action.settings.gridSize, 8, 96),
-        },
-      };
+      return { ...state, settings: { ...state.settings, ...action.settings } };
 
-    case "reset-layout":
-      return {
-        ...state,
-        players: state.players.map((player, index) => ({
-          ...player,
-          layout: {
-            ...createPlayerLayout(index),
-            zIndex: player.layout.zIndex,
-          },
-        })),
-      };
+    case "adopt-canvas":
+      return state.canvas ? state : rebase(state, action.canvas);
 
-    default:
-      return state;
+    case "place-player": {
+      const based = rebase(state, action.canvas);
+      const { snapToGrid, gridSize } = state.settings;
+      const rect = snapToGrid
+        ? snapRect(action.rect, gridSize, action.canvas)
+        : clampRect(action.rect, action.canvas);
+
+      return withPlayers(based, (player) =>
+        player.id === action.playerId ? { ...player, rect } : player,
+      );
+    }
+
+    case "tidy-layout": {
+      const visible = state.players.filter((player) => !player.preferences.hidden);
+      const rects = gridRects(visible.length, action.canvas);
+      const based = rebase(state, action.canvas);
+
+      return withPlayers(based, (player) => {
+        const index = visible.findIndex((candidate) => candidate.id === player.id);
+        return index < 0 ? player : { ...player, rect: clampRect(rects[index], action.canvas) };
+      });
+    }
   }
+}
+
+export function arrangeState(state: ViewerState, canvas: Size) {
+  return arrange({
+    mode: state.settings.layoutMode,
+    players: state.players,
+    selectedPlayerId: state.selectedPlayerId,
+    savedCanvas: state.canvas,
+    canvas,
+  });
+}
+
+function finite(value: unknown, fallback: number) {
+  const number = typeof value === "number" ? value : Number.NaN;
+  return Number.isFinite(number) ? number : fallback;
+}
+
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+}
+
+function boolean(value: unknown, fallback: boolean) {
+  return typeof value === "boolean" ? value : fallback;
+}
+
+function sanitizeSize(value: unknown): Size | null {
+  const { width, height } = record(value);
+  const size = { width: finite(width, 0), height: finite(height, 0) };
+  return size.width > 0 && size.height > 0 ? size : null;
+}
+
+function sanitizePlayer(value: unknown, index: number): ViewerPlayer | null {
+  const player = record(value);
+  const rect = record(player.rect);
+  const preferences = record(player.preferences);
+  const channel = typeof player.channel === "string" ? player.channel.toLowerCase() : "";
+  const offset = 32 + (index % 6) * 36;
+
+  // Goes into embed URLs, so never trust it to still be a plain name.
+  if (!/^[a-z0-9_]{2,25}$/.test(channel)) {
+    return null;
+  }
+
+  return {
+    id: typeof player.id === "string" && player.id ? player.id : channel,
+    channel,
+    rect: {
+      x: Math.max(finite(rect.x, offset), 0),
+      y: Math.max(finite(rect.y, offset), 0),
+      width: finite(rect.width, DEFAULT_PLAYER_SIZE.width),
+      height: finite(rect.height, DEFAULT_PLAYER_SIZE.height),
+    },
+    preferences: {
+      muted: boolean(preferences.muted, DEFAULT_PREFERENCES.muted),
+      volume: clamp(finite(preferences.volume, DEFAULT_PREFERENCES.volume), 0, 1),
+      paused: boolean(preferences.paused, DEFAULT_PREFERENCES.paused),
+      hidden: boolean(preferences.hidden, DEFAULT_PREFERENCES.hidden),
+      quality: typeof preferences.quality === "string" ? preferences.quality : "",
+    },
+  };
+}
+
+/** Rebuilds state from untrusted storage, dropping anything unusable. */
+export function sanitizeState(input: unknown): ViewerState {
+  const value = record(input);
+  const settings = record(value.settings);
+  const players: ViewerPlayer[] = [];
+
+  (Array.isArray(value.players) ? value.players : []).forEach((candidate, index) => {
+    const player = sanitizePlayer(candidate, index);
+
+    if (player && !players.some(({ id, channel }) => id === player.id || channel === player.channel)) {
+      players.push(player);
+    }
+  });
+
+  const resolve = (id: unknown) => players.find((player) => player.id === id)?.id ?? null;
+  const firstId = players[0]?.id ?? null;
+  const defaultChatPlayerId = resolve(value.defaultChatPlayerId);
+  const { layoutMode, stackOrder } = settings;
+
+  return {
+    players,
+    canvas: sanitizeSize(value.canvas),
+    selectedPlayerId: resolve(value.selectedPlayerId) ?? firstId,
+    chatPlayerId: defaultChatPlayerId ?? resolve(value.chatPlayerId) ?? firstId,
+    defaultChatPlayerId,
+    settings: {
+      layoutMode:
+        layoutMode === "grid" || layoutMode === "focus" || layoutMode === "free"
+          ? layoutMode
+          : DEFAULT_SETTINGS.layoutMode,
+      snapToGrid: boolean(settings.snapToGrid, DEFAULT_SETTINGS.snapToGrid),
+      gridSize: clamp(
+        Math.round(finite(settings.gridSize, DEFAULT_SETTINGS.gridSize)),
+        GRID_SIZE_RANGE.min,
+        GRID_SIZE_RANGE.max,
+      ),
+      showGrid: boolean(settings.showGrid, DEFAULT_SETTINGS.showGrid),
+      stackOrder: stackOrder === "first-on-top" ? "first-on-top" : DEFAULT_SETTINGS.stackOrder,
+      chatFollowsSelection: boolean(
+        settings.chatFollowsSelection,
+        DEFAULT_SETTINGS.chatFollowsSelection,
+      ),
+      sidebarOpen: boolean(settings.sidebarOpen, DEFAULT_SETTINGS.sidebarOpen),
+    },
+  };
 }

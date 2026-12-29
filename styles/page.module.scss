@@ -1,23 +1,6 @@
-@use "./shared" as shared;
-
-.viewerBootstrap {
+.loading {
   display: grid;
-  min-height: 100vh;
+  height: 100dvh;
   place-items: center;
-  padding: 2rem;
-}
-
-.viewerBootstrapPanel {
-  width: min(680px, 100%);
-  padding: 2rem 2.2rem;
-  @include shared.surface($radius: var(--radius));
-
-  h1 {
-    margin: 0.35rem 0 0;
-    font-size: clamp(2rem, 4vw, 3rem);
-  }
-}
-
-.eyebrow {
-  @include shared.eyebrow;
+  color: var(--text-muted);
 }

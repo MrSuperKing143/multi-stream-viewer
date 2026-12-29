@@ -1,20 +1,17 @@
 :root {
-  --bg: #18181b;
-  --bg-elevated: rgba(12, 24, 40, 0.82);
-  --bg-panel: rgba(10, 18, 31, 0.88);
-  --bg-muted: rgba(148, 163, 184, 0.08);
-  --line: rgba(148, 163, 184, 0.16);
-  --line-strong: rgba(148, 163, 184, 0.28);
-  --text: #f7fbff;
-  --text-soft: #f7fbff;
-  --text-muted: #f7fbff;
-  --accent: rgb(145, 71, 255);
-  --accent-warm: #f0a464;
-  --danger: #f07d7d;
-  --shadow: 0 28px 90px rgba(2, 8, 17, 0.45);
-  --radius: 24px;
-  --radius-sm: 16px;
-  --grid-size: 24px;
+  --wall: #1a1c20;
+  --panel: #26282d;
+  --raised: #33363d;
+  --raised-hover: #3e424a;
+  --line: #454953;
+  --control-line: #7c828e;
+  --text: #eef0f3;
+  --text-muted: #adb2bc;
+  /* Amber means you can hear it. Violet means it is selected. */
+  --sound: #ffb733;
+  --selected: #a98bff;
+  --danger: #ff9a90;
+  --radius: 4px;
   color-scheme: dark;
 }
 
@@ -22,32 +19,47 @@
   box-sizing: border-box;
 }
 
-html,
-body {
-  min-height: 100%;
-}
-
-html {
-  background: var(--bg);
-}
-
 body {
   margin: 0;
-  font-family: var(--font-geist-sans), sans-serif;
+  font-family: "Archivo Variable", system-ui, sans-serif;
+  font-size: 0.875rem;
+  line-height: 1.4;
   color: var(--text);
-  background: transparent;
+  background: var(--wall);
 }
 
-body.hasModalOpen {
-  overflow: hidden;
+h1,
+h2,
+h3,
+p {
+  margin: 0;
 }
 
 button,
 input,
-select,
-textarea {
+select {
   font: inherit;
   color: inherit;
+}
+
+button,
+select,
+input:not([type="range"], [type="checkbox"]) {
+  min-height: 2rem;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+
+input:not([type="range"], [type="checkbox"]) {
+  border-color: var(--control-line);
+  background: var(--wall);
+}
+
+input[type="range"],
+input[type="checkbox"] {
+  accent-color: var(--text);
 }
 
 button,
@@ -57,50 +69,25 @@ input[type="range"] {
   cursor: pointer;
 }
 
-a {
-  color: inherit;
-  text-decoration: none;
+button:hover:not(:disabled),
+select:hover:not(:disabled) {
+  background: var(--raised-hover);
 }
 
-button {
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 0.5rem 0.8rem;
-  background: rgba(255, 255, 255, 0.02);
-  transition:
-    border-color 140ms ease,
-    background-color 140ms ease,
-    transform 140ms ease;
-}
-
-button:hover:not(:disabled) {
-  border-color: var(--line-strong);
-  background: rgba(255, 255, 255, 0.06);
-  transform: translateY(-1px);
-}
-
-button:disabled {
-  opacity: 0.45;
+button:disabled,
+select:disabled {
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
-input,
-select,
-textarea {
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 0.5rem 1rem;
-  background: rgba(255, 255, 255, 0.04);
+button svg {
+  display: block;
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
 }
 
-textarea {
-  resize: vertical;
-  min-height: 108px;
-}
-
-select:focus,
-textarea:focus,
-button:focus-visible {
-  outline: 2px solid rgba(145, 71, 255, 0.35);
-  outline-offset: 2px;
+:focus-visible {
+  outline: 2px solid var(--selected);
+  outline-offset: 1px;
 }
