@@ -324,7 +324,7 @@ multi-stream-viewer/
 ├─ LICENSE
 ├─ README.md
 ├─ index.html
-├─ package.json              with tsconfig.json and eslint.config.js
+├─ package.json              with tsconfig.json, eslint.config.js and playwright.config.ts
 └─ vite.config.ts
 ```
 

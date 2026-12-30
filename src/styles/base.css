@@ -1,0 +1,18 @@
+:root {
+  --wall: #1a1c20;
+  --text: #eef0f3;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "Geist Variable", system-ui, sans-serif;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--text);
+  background: var(--wall);
+}
