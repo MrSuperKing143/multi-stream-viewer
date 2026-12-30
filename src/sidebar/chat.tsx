@@ -49,6 +49,8 @@ export function Chat({ channels, openChannel, visible, onCycle }: ChatProps) {
       <div className={styles.frames}>
         {loaded.map((channel) => (
           <iframe
+            // Extensions such as FrankerFaceZ copy messages from inside the chat. Browsers block that by default.
+            allow="clipboard-write"
             className={channel === openChannel ? styles.open : undefined}
             key={channel}
             src={`https://www.twitch.tv/embed/${channel}/chat?parent=${window.location.hostname}&darkpopout`}

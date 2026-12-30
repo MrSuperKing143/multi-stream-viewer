@@ -246,6 +246,7 @@ Keep v1’s split. **Preferences** are what the user asked for, and they are sav
 ### Chat
 
 - Each chat is an iframe of `https://www.twitch.tv/embed/<channel>/chat?parent=<hostname>&darkpopout`.
+- Give each chat iframe `allow="clipboard-write"`. Without it, the browser stops browser extensions that run inside the chat, such as FrankerFaceZ, from copying messages.
 - Show one chat at a time. Load each when it is first opened, then keep it in the page and hide it with `visibility`, so it stays connected. After `display: none`, a busy chat first shows old messages. If the page opens with the sidebar hidden, chat loads once the sidebar is shown. Render chats sorted by channel name, so reordering the list never moves an iframe.
 - Hide the sidebar with CSS too, and the Watch view while a layout is being edited, so that the chats inside stay loaded.
 - Take `parent` from `location.hostname`. It then works on `localhost` and on GitHub Pages without configuration.

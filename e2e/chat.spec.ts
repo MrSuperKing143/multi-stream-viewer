@@ -32,6 +32,26 @@ test("the first stream added opens its chat, and later ones do not", async ({ pa
   expect(chats).toEqual(["mango"]);
 });
 
+test("a chat may write to the clipboard, so extensions inside it can copy messages", async ({ context, page }) => {
+  // Headless browsers refuse this by default. It does not lift the block on an iframe without `allow`.
+  await context.grantPermissions(["clipboard-write"]);
+  await fakeTwitch(page);
+  await openWith(page, {}, ["mango"]);
+  await expectOpen(page, "mango");
+  const body = chat(page).frameLocator("iframe:visible").locator("body");
+  // Like an extension's copy button, write in answer to a click inside the chat.
+  await body.evaluate((element) => {
+    element.addEventListener("click", () => {
+      navigator.clipboard.writeText("copied").then(
+        () => (element.textContent = "copied"),
+        (error: Error) => (element.textContent = error.message),
+      );
+    });
+  });
+  await body.click();
+  await expect(body).toHaveText("copied");
+});
+
 test("names and buttons switch chats, and each one loads only once", async ({ page }) => {
   const { chats } = await fakeTwitch(page);
   await openWith(page, {}, ["mango", "apple", "zebra"]);
