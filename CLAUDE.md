@@ -1,68 +1,71 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
-@AGENTS.md
+A static page that shows several Twitch streams in a layout the user builds. `docs/DESIGN.md` is the full design. Read it before starting work. If something in it is wrong, tell the owner and change it in the same commit.
 
 ## Commands
 
 ```bash
-npm run dev         # dev server on http://localhost:3000
-npm run check       # typecheck, lint and unit tests, the same as CI
-npm test            # unit tests; one file: npm test -- tests/layout.test.ts
-npm run build       # static export to out/
-npm run preview     # serve the built out/ directory
+npm run dev         # dev server
+npm run check       # type check, lint, unit tests, build, then Playwright; the same as CI
+npm test            # unit tests; one file: npm test -- src/layout/solve.test.ts
+npm run build       # static site in dist/
+npm run preview     # serve dist/
+npm run test:e2e    # Playwright against dist/, so run the build first
 ```
 
-Tests cover `lib/` (layout, state, storage, the Twitch session). Components have no tests, so check UI changes in a browser.
+Use Node 24. Playwright needs `npx playwright install chromium` once.
 
-Pushing to `main` deploys to GitHub Pages (`.github/workflows/deploy.yml`), after `npm run check` passes.
+Keep TypeScript at `~6.0`, because `typescript-eslint` does not support newer versions yet. A new runtime dependency needs a reason in its commit message.
 
-## Constraints
+## Hard rules
 
-- **Static export only** (`output: "export"`): no API routes, server actions or other server runtime.
-- **The app is client-only.** `app/page.tsx` loads `MultiStreamViewer` with `ssr: false`, which is what lets state initialise from `localStorage` without a hydration mismatch.
-- **React Compiler is on.** Don't add `useMemo`/`useCallback`/`memo`. Use `useEffectEvent` for effect callbacks that need the latest props or state.
-- **Keep `next.config.ts` the only Next config.** A `next.config.js` silently takes precedence. For that reason the deploy workflow must not set `static_site_generator` on `configure-pages`, which would create one.
+1. The canvas holds players and nothing else: no headers, frames, badges, loading text, error text or buttons.
+2. Nothing on the page ever covers a player. That rules out modals, toasts and tooltips over the canvas.
+3. Players cannot be dragged or resized on the canvas. Their position comes only from the layout.
+4. A layout never overlaps, and no slot is smaller than 400×300.
+5. Changing the layout, reordering or focusing streams, or hiding the sidebar never reloads a player or chat that stays on the page.
+6. Nobody pushes to `main`. Every change arrives by pull request, and only the repository owner merges.
 
-## Architecture
+## Code
 
-`components/multi-stream-viewer.tsx` wires everything together. It holds the persisted state (`hooks/use-viewer-state.ts`), what each embed reports (`runtimeById`) and reload tokens, and passes data and callbacks down.
+- Code is grouped by feature in `src/`. Files in `layout/`, `state/` and `twitch/` contain no React, apart from the one hook.
+- Unit tests sit beside the file they test. Playwright tests are in `e2e/`.
+- Styles are plain CSS modules with native nesting.
+- The React Compiler is not used.
 
-### Preferences and runtime
+## How the real Twitch player behaves
 
-- **Preferences** (`player.preferences`) are what the viewer asked for. They are persisted and change only through `viewerReducer`. Buttons and sliders show preferences.
-- **Runtime** (`PlayerRuntime`) is what the embed is doing: playing, offline, blocked, stalled. It is never persisted and is shown as status text.
+v1 learned these from live Twitch. Do not remove a workaround because it looks unnecessary, and do not change timeouts without testing on live streams.
 
-To change playback, dispatch a preference change and nothing else. `useTwitchPlayer` passes preferences to a `TwitchSession` (`lib/twitch-session.ts`), which sends the embed whatever differs.
+- Moving an iframe in the page reloads it. Render players and chats sorted by channel name, and apply order through position only.
+- Anything covering a player while it starts blocks autoplay, even a 1 px transparent border. Twitch sends no event for it. Where a player is cut off by scrolling, anything drawn above the hidden part counts too, so the canvas is drawn above the sidebar. Background tabs block autoplay too.
+- After a fresh load with sound on, Twitch may mute itself and then ignore `setMuted(false)`. The session rebuilds the player once after the first click.
+- `isPaused()` is true for an offline channel. Wait for the `playing` event to know that playback began.
+- Changing quality mid-stream can buffer forever. The session rebuilds the player if that happens.
+- Twitch starts a player only once about half of it is visible. One that starts out of view waits, and starts by itself when it is scrolled into view.
+- Twitch pauses a player that is scrolled out of view or in a background tab, sound on or off, and does not resume it. In a background tab, it leaves a player running if the user pressed play inside that player since it loaded. It can ignore `play()` for the first quarter of a second after the player is back.
+- `online` also fires on every normal start of a live channel.
+- Getters return old values for about a second after a command.
+- Some players become ready and never start. The session retries, rebuilds once, then reports `stalled`.
 
-Embed state is copied back into preferences only when the viewer must have caused it, such as pausing in Twitch's own controls. Offline streams, blocked autoplay and Twitch's own fallbacks must never be saved as if the viewer chose them.
+## Commit messages and pull request titles
 
-### How the real embed behaves
+Every commit message and pull request title follows [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/): `type(scope): description`.
 
-Observed against live Twitch, and mostly undocumented:
+- **Types:** `feat`, `fix`, `perf`, `refactor`, `style`, `test`, `docs`, `build`, `ci`, `chore` and `revert`.
+- **Scopes** are optional and match the source folders: `layout`, `state`, `twitch`, `canvas` and `sidebar`.
+- **Description:** lower case, no full stop, written as an instruction, such as “add” rather than “added”.
+- **Breaking changes** take a `!` before the colon. Here that means a change that loses or cannot read someone’s saved streams or layouts.
+- **During the rebuild,** end each commit with a `Step: <number>` footer, so the history still shows which step it belongs to.
 
-- `isPaused()` is true for an offline channel, and false for one stuck before playback starts. Use the `playing` event to know that playback began.
-- **Anything covering the video while it starts blocks autoplay**, even a 1px border with `pointer-events: none`. The console says "requirements for autoplay were not met: style visibility". No event fires, `play()` does nothing, and `isPaused()` is still false. The video starts by itself once uncovered. So the coloured frame is padding around the embed, the loading text sits behind it, and the header stays hidden until the stream has started. Overlapping windows in the Free layout hit this too, and the sidebar says so. So did Next's floating dev button, which is why `devIndicators` is off. Background tabs are affected as well, and a tab driven by the Claude in Chrome extension reported everything as covered, so test in a clean, visible window. To see what the browser thinks, use an `IntersectionObserver` with `trackVisibility` and read `isVisible`.
-- **On a fresh load with sound on, Chrome doesn't block the stream: Twitch mutes itself and plays.** `playbackBlocked` never fires. From then on the embed ignores `setMuted(false)`, even after a click, so the session rebuilds it once after the first interaction. `playbackBlocked` does fire if the browser refuses muted playback too, which has only been checked by simulating it.
-- Now and then an embed becomes ready and never plays. The session calls `play()` again, then rebuilds the embed once, then reports `stalled`.
-- Changing quality mid-stream can buffer forever, and also fires `pause`. Setting quality at `ready` works, so the session rebuilds the embed if a change hangs.
-- Getters return old values for a moment after a command.
+| Work | Message |
+| --- | --- |
+| Step 1 | `build: set up Vite, checks and workflows` |
+| Step 2 | `feat(layout): add the layout engine` |
+| Step 4, a fault | `fix(twitch): reset the retry count once a stream plays` |
+| Step 4, an improvement | `perf(twitch): stop polling for the quality list` |
+| Step 9, the pull request | `feat!: rebuild the viewer as v2` |
 
-### Embed lifecycle
+The pull request title matters most, because squash merging makes it the commit message on `main`. The `check` job fails if the title does not match `^(feat|fix|perf|refactor|style|test|docs|build|ci|chore|revert)(\([a-z-]+\))?!?: .+`. It also runs when a title is edited, and it reads the title from an environment variable rather than putting it straight into a shell command.
 
-An embed is recreated when `channel` or its reload token changes. Hiding a player destroys its embed. **Moving an iframe in the DOM reloads it**, so windows and chats render sorted by id, and list order is applied through position and `z-index` only.
-
-### Layout
-
-`arrange()` in `lib/layout.ts` is a pure function from state and canvas size to window positions, and nothing is dispatched when the canvas resizes. The canvas is measured with its scrollbars and only scrolls when `overflows` is set; otherwise the scrollbars and the layout keep triggering each other. Free positions are stored with the `canvas` size they were saved against and mapped to the current size on render. Anything that writes `player.rect` must rebase all of them to the same canvas, as `place-player` and `tidy-layout` do.
-
-Twitch requires the video to be at least 400x300, so windows are at least that plus the frame. If a layout can't fit, the canvas scrolls.
-
-### Persistence
-
-State is saved under `multi-stream-viewer:v2`. `sanitizeState` rebuilds it field by field, so a new persisted field is dropped on reload unless it is added there as well as to `types/viewer.ts` and the defaults. v1 data is migrated on first load and never overwritten.
-
-## Styling
-
-Each component has a SCSS module in `styles/`, with shared mixins in `styles/_shared.scss` and colours in `styles/globals.scss`. Amber (`--sound`) means audible and violet (`--selected`) means selected; don't use either for anything else.
+GitHub’s own **Revert** button writes a title that fails this check. Change it to `revert: <original title>`.

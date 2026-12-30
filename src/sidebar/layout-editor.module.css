@@ -1,0 +1,165 @@
+.editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.75rem;
+
+  & h2 {
+    font-size: 1rem;
+  }
+}
+
+.hint {
+  color: var(--text-muted);
+}
+
+.warning {
+  padding: 0.5rem 0.625rem;
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  & input {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.save {
+  min-width: 5rem;
+  color: var(--panel);
+  background-color: var(--text);
+  font-weight: 600;
+
+  &:hover:not(:disabled) {
+    background-color: #fff;
+  }
+}
+
+.delete {
+  color: var(--danger);
+}
+
+.preview {
+  width: 100%;
+  margin: 0 auto;
+  background: #000;
+}
+
+.row,
+.column {
+  display: flex;
+  width: 100%;
+  height: 100%;
+}
+
+.column {
+  flex-direction: column;
+}
+
+.cell {
+  flex: 0 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+.slot {
+  container-type: size;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 0;
+
+  &[aria-pressed="true"] {
+    border-color: var(--text);
+    background-color: var(--raised-hover);
+    font-weight: 600;
+  }
+
+  &:focus-visible {
+    outline-offset: -3px;
+  }
+}
+
+.label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  line-height: 1.25;
+
+  /* A flat slot has no room for two lines. */
+  @container (height < 2.5rem) {
+    flex-direction: row;
+    gap: 0.5rem;
+  }
+}
+
+.size {
+  font-size: 0.75rem;
+  font-weight: 400;
+  text-align: center;
+
+  /* Never cut off: a slot without room shows only its number, and its tooltip has the size. */
+  @container (width < 2.75rem) or ((width < 4.75rem) and (height < 3.75rem)) or ((width < 6rem) and (height < 2.5rem)) {
+    display: none;
+  }
+}
+
+/* Wide enough to grab, although only the line in the middle shows. */
+.divider {
+  position: relative;
+  flex: none;
+  touch-action: none;
+
+  .row > & {
+    width: 10px;
+    cursor: col-resize;
+  }
+
+  .column > & {
+    height: 10px;
+    cursor: row-resize;
+  }
+
+  &::before {
+    position: absolute;
+    inset: 4px;
+    background: var(--control-line);
+    content: "";
+  }
+
+  .row > &::before {
+    inset-block: 0;
+  }
+
+  .column > &::before {
+    inset-inline: 0;
+  }
+
+  &:hover::before,
+  &.selected::before {
+    background: var(--text);
+  }
+
+  &:focus-visible {
+    z-index: 1;
+    outline-offset: -1px;
+  }
+}

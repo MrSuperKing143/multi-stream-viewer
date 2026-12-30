@@ -1,0 +1,78 @@
+.sidebar {
+  /* Contains the read-aloud text, which is positioned. */
+  position: relative;
+  display: flex;
+  width: 350px;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden auto;
+  background: var(--panel);
+  scrollbar-color: var(--raised-hover) transparent;
+
+  &[hidden] {
+    display: none;
+  }
+
+  /* Below the canvas. In a short window, the canvas first keeps the height of one slot. */
+  @media (width < 900px) {
+    width: auto;
+    height: clamp(8rem, 100dvh - 300px - 1.5rem, max(45dvh, 27.5rem));
+  }
+}
+
+.watch {
+  /* Contains the read-aloud text here too, because this is what scrolls. */
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden auto;
+
+  /* Room for chat beside the controls. */
+  @media (640px <= width < 900px) {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    grid-template-rows: minmax(27.5rem, 1fr);
+  }
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+/* The picker, the add form and the streams. */
+.controls {
+  display: contents;
+
+  @media (640px <= width < 900px) {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    border-right: 1px solid var(--line);
+  }
+}
+
+.top {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: 0.75rem;
+}
+
+.layout {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  & select {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.problem {
+  color: var(--danger);
+}
