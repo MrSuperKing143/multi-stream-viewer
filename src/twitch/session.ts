@@ -27,6 +27,8 @@ const POLL_MS = 1000;
 const COMMAND_SETTLE_MS = 1500;
 /** Lets "ended" or "offline" arrive before a pause is blamed on the viewer. */
 const PAUSE_SETTLE_MS = 800;
+/** Twitch can ignore play() in the first quarter of a second after a player comes into view. */
+const RESUME_DELAY_MS = 1000;
 const OFFLINE_AFTER_PAUSE_MS = 30_000;
 const READY_TIMEOUT_MS = 20_000;
 const START_TIMEOUT_MS = 8_000;
@@ -79,6 +81,9 @@ export class TwitchSession {
   private soundRetried = false;
   private startedWaitingAt = 0;
   private startAttempts = 0;
+  private inView = true;
+  private cameIntoViewAt = 0;
+  private pausedOutOfView = false;
 
   constructor(options: TwitchSessionOptions) {
     this.options = options;
@@ -108,6 +113,16 @@ export class TwitchSession {
     }
 
     this.sync();
+  }
+
+  /**
+   * Twitch pauses a player that is scrolled out of view, and leaves it paused afterwards.
+   * Call this when the player goes out of view or comes back.
+   */
+  setInView(inView: boolean) {
+    if (inView && !this.inView) this.cameIntoViewAt = Date.now();
+    this.inView = inView;
+    this.resumeInView();
   }
 
   destroy() {
@@ -188,6 +203,7 @@ export class TwitchSession {
       this.blocked = false;
       this.stalled = false;
       this.offline = false;
+      this.pausedOutOfView = false;
     });
     on("play", () => {
       if (this.wanted.paused && this.options.hasInteracted() && !this.isSettling("paused")) {
@@ -195,7 +211,10 @@ export class TwitchSession {
       }
     });
     // Also fires during a quality change, when isPaused() stays false.
-    on("pause", () => this.later(PAUSE_SETTLE_MS, () => this.adoptPause()));
+    on("pause", () => {
+      const outOfView = !this.inView || Date.now() - this.cameIntoViewAt < COMMAND_SETTLE_MS;
+      this.later(PAUSE_SETTLE_MS, () => this.handlePause(outOfView));
+    });
 
     this.later(READY_TIMEOUT_MS, () => {
       if (!this.ready) {
@@ -360,14 +379,33 @@ export class TwitchSession {
     this.adopt(changes);
   }
 
-  private adoptPause() {
+  private handlePause(outOfView: boolean) {
     const paused = this.attempt((player) => player.isPaused() && !player.getEnded());
 
-    if (paused && !this.offline && this.started && !this.wanted.paused && !this.isSettling("paused")) {
+    if (!paused || this.offline || !this.started || this.wanted.paused) {
+      return;
+    }
+
+    if (outOfView) {
+      this.pausedOutOfView = true;
+      this.resumeInView();
+    } else if (!this.isSettling("paused")) {
       this.pauseAdoptedAt = Date.now();
       this.adopt({ paused: true });
-      this.sync();
     }
+
+    this.sync();
+  }
+
+  private resumeInView() {
+    this.later(RESUME_DELAY_MS, () => {
+      if (this.inView && this.pausedOutOfView && !this.wanted.paused) {
+        this.pausedOutOfView = false;
+        this.expectNewStart();
+        this.apply("paused");
+        this.sync();
+      }
+    });
   }
 
   private adopt(changes: Partial<Preferences>) {
@@ -454,5 +492,6 @@ export class TwitchSession {
     this.blocked = false;
     this.started = false;
     this.stalled = false;
+    this.pausedOutOfView = false;
   }
 }

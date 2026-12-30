@@ -276,6 +276,92 @@ describe("copying changes back from the embed", () => {
   });
 });
 
+describe("scrolling a player out of view, which makes Twitch pause it", () => {
+  it("saves nothing, and plays again once the player is back", async () => {
+    const { session, player, adopted, status } = await start();
+    player.emit("ready");
+    await vi.advanceTimersByTimeAsync(5000);
+
+    session.setInView(false);
+    player.pause();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(adopted).toEqual([]);
+    expect(status()).toBe("paused");
+
+    player.calls = [];
+    session.setInView(true);
+    // Twitch ignores a play command that comes too soon.
+    expect(player.calls).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(player.calls).toEqual(["play"]);
+    expect(status()).toBe("playing");
+    expect(FakePlayer.all).toHaveLength(1);
+  });
+
+  it("also handles a pause that Twitch reports just after the player is back", async () => {
+    const { session, player, adopted, status } = await start();
+    player.emit("ready");
+    await vi.advanceTimersByTimeAsync(5000);
+    session.setInView(false);
+    await vi.advanceTimersByTimeAsync(300);
+    session.setInView(true);
+    player.pause();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(adopted).toEqual([]);
+    expect(status()).toBe("playing");
+  });
+
+  it("plays again however quickly the player goes out of view and back", async () => {
+    const { session, player, adopted, status } = await start();
+    player.emit("ready");
+    await vi.advanceTimersByTimeAsync(5000);
+    for (let round = 0; round < 3; round++) {
+      session.setInView(false);
+      player.pause();
+      await vi.advanceTimersByTimeAsync(1000);
+      session.setInView(true);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(status()).toBe("playing");
+      await vi.advanceTimersByTimeAsync(200);
+    }
+    expect(adopted).toEqual([]);
+  });
+
+  it("retries a player that does not play again by itself", async () => {
+    const { session, player } = await start();
+    player.emit("ready");
+    await vi.advanceTimersByTimeAsync(5000);
+    session.setInView(false);
+    player.pause();
+    await vi.advanceTimersByTimeAsync(5000);
+    FakePlayer.startsOnPlay = false;
+    session.setInView(true);
+    await vi.advanceTimersByTimeAsync(19_000);
+    expect(FakePlayer.all).toHaveLength(2);
+  });
+
+  it("leaves a stream paused if the user paused it", async () => {
+    const { session, player, set, adopted } = await start();
+    player.emit("ready");
+    await vi.advanceTimersByTimeAsync(5000);
+    session.setInView(false);
+    player.pause();
+    await vi.advanceTimersByTimeAsync(5000);
+    set({ paused: true });
+    player.calls = [];
+    session.setInView(true);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(player.calls).toEqual([]);
+
+    // Back in view for a while, a pause is the user's again.
+    set({ paused: false });
+    await vi.advanceTimersByTimeAsync(5000);
+    player.pause();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(adopted).toEqual([{ paused: true }]);
+  });
+});
+
 describe("when the browser blocks autoplay", () => {
   it("starts by itself after the first interaction and saves nothing", async () => {
     FakePlayer.startsOnPlay = false;

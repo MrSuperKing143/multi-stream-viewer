@@ -42,6 +42,9 @@ v1 learned these from live Twitch. Do not remove a workaround because it looks u
 - After a fresh load with sound on, Twitch may mute itself and then ignore `setMuted(false)`. The session rebuilds the player once after the first click.
 - `isPaused()` is true for an offline channel. Wait for the `playing` event to know that playback began.
 - Changing quality mid-stream can buffer forever. The session rebuilds the player if that happens.
+- Twitch starts a player only once about half of it is visible. One that starts out of view waits, and starts by itself when it is scrolled into view.
+- Twitch pauses a player that is scrolled out of view, sound on or off, and does not resume it. It can ignore `play()` for the first quarter of a second after the player is back.
+- `online` also fires on every normal start of a live channel.
 - Getters return old values for about a second after a command.
 - Some players become ready and never start. The session retries, rebuilds once, then reports `stalled`.
 

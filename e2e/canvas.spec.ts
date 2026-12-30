@@ -90,6 +90,25 @@ test("adding streams and resizing the window reload no player", async ({ page })
   expect(loads.toSorted()).toEqual(["apple", "banana", "mango", "peach", "zebra"]);
 });
 
+test("a pause caused by scrolling is not saved, and ends when the player is back", async ({ page }) => {
+  await fakeTwitch(page);
+  await page.setViewportSize({ width: 1000, height: 600 });
+  const others = Array.from({ length: 8 }, (_, index) => `stream_${index}`);
+  await openWith(page, { activeLayoutId: "built-in-3x3", layoutPicked: true }, ["mango", ...others]);
+  const isPaused = () => page.evaluate(() => window.fakePlayers?.mango?.isPaused());
+  await expect.poll(isPaused).toBe(false);
+
+  await canvasOf(page).evaluate((canvas) => canvas.scrollTo(0, canvas.scrollHeight));
+  await expect(playerOf(page, "mango")).not.toBeInViewport({ ratio: 0.5 });
+  await page.evaluate(() => window.fakePlayers?.mango?.pause());
+  // Longer than the session waits before it blames a pause on the user.
+  await page.waitForTimeout(1500);
+  expect(await isPaused()).toBe(true);
+
+  await canvasOf(page).evaluate((canvas) => canvas.scrollTo(0, 0));
+  await expect.poll(isPaused).toBe(false);
+});
+
 test("streams keep their order after a page reload", async ({ page }) => {
   await fakeTwitch(page);
   await page.goto("/");

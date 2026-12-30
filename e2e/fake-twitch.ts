@@ -1,5 +1,12 @@
 import type { Page } from "@playwright/test";
 
+declare global {
+  interface Window {
+    /** The newest player for each channel. */
+    fakePlayers?: Record<string, TwitchEmbed.PlayerInstance>;
+  }
+}
+
 /** Runs in the page in place of Twitch's script. It cannot use anything outside itself. */
 function installFakeTwitch() {
   class Player {
@@ -17,6 +24,7 @@ function installFakeTwitch() {
       this.frame.allow = "autoplay; fullscreen";
       this.frame.onload = () => this.emit("ready");
       host.append(this.frame);
+      window.fakePlayers = { ...window.fakePlayers, [options.channel ?? ""]: this };
     }
 
     private emit(event: string) {

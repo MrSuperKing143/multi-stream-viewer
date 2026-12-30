@@ -200,18 +200,19 @@ Use these v1 files as starting points, and change them freely to fit this design
 Do this in step 4, in separate commits, so that any new playback problem can be traced to one change:
 
 1. Bring the files over with only the edits needed to fit v2. All existing tests pass and real streams play. Commit.
-2. Fix the two faults below, each with a test that fails first. Commit each one.
+2. Fix the three faults below, each with a test that fails first. Commit each one.
 3. Make the smaller improvements where they keep every test passing. Commit.
 
 | Finding in `TwitchSession` | Type | Change |
 | --- | --- | --- |
 | The start retry count never resets. A player that recovered once is reported as stalled on its next slow start, with no retry. | Fault | Reset the count on `playing` |
 | If a stream goes offline, comes back and does not start by itself, it shows as paused and is never retried | Fault | Treat `online` as a new start, so the normal retries apply |
+| Twitch pauses a player that is scrolled out of view and leaves it paused. The pause was saved as the user’s choice. Found on live Twitch in step 4. | Fault | Never save a pause made out of view, and play again once the player is back |
 | Start timers keep running in a background tab, where Twitch cannot autoplay, so players are rebuilt and reported as stalled for no reason | Improvement | Pause the start timers while the page is hidden |
 | Every session asks Twitch for the quality list once a second | Improvement | Ask when playback starts and when the quality changes |
 | Every session handles every click and key press on the page | Improvement | Stop listening after the first one, which is all it needs |
 
-- Both faults were reproduced with the fake player from v1’s tests, not on live Twitch. Check them on a real stream where possible.
+- The first two faults were reproduced with the fake player from v1’s tests, not on live Twitch. Check them on a real stream where possible.
 - Do not remove a workaround because it looks unnecessary. The list under **How the real player behaves** says why each one exists.
 - Do not change timeouts without testing on live streams.
 
@@ -232,6 +233,9 @@ v1 learned these from live Twitch:
 - After a fresh load with sound on, Twitch may mute itself and then ignore `setMuted(false)`. The session rebuilds the player once after the first click.
 - `isPaused()` is true for an offline channel. Wait for the `playing` event to know that playback began.
 - Changing quality mid-stream can buffer forever. The session rebuilds the player if that happens.
+- Twitch starts a player only once about half of it is visible. One that starts out of view waits, and starts by itself when it is scrolled into view.
+- Twitch pauses a player that is scrolled out of view, sound on or off, and does not resume it. It can ignore `play()` for the first quarter of a second after the player is back.
+- `online` also fires on every normal start of a live channel.
 - Getters return old values for about a second after a command.
 - Some players become ready and never start. The session retries, rebuilds once, then reports `stalled`.
 
@@ -454,7 +458,7 @@ npm run preview
 Open the `localhost` address it prints. Use a normal, visible browser window, because background tabs block autoplay. Claude Code lists what to try after each step.
 
 - **Steps 1 to 3** have nothing to watch. Claude Code reports the check results instead.
-- **Step 4** needs one extra check: in a layout that scrolls, see whether a player that starts out of view begins playing once it is scrolled into view. v1 never recorded this. If it stays stopped, tell Claude Code before moving on.
+- **Step 4** needs one extra check: in a layout that scrolls, see whether a player that starts out of view begins playing once it is scrolled into view. It did in Claude Code’s own live test. Also check that a stream which was scrolled away plays again when it is back. If either stays stopped, tell Claude Code before moving on.
 - **Step 8** needs v1’s saved data, which the browser keeps separately for the live site and `localhost`. On the live site, run `copy(localStorage.getItem("multi-stream-viewer:v2"))` in the browser console. On `localhost`, run `localStorage.removeItem("multi-stream-viewer:v3")`, then `localStorage.setItem("multi-stream-viewer:v2", '<paste>')`, and reload.
 
 ### Deploying
@@ -536,7 +540,7 @@ Build v2 in eight steps on the `v2` branch, committing each one locally. Step 9 
 | 1 | Project setup: Vite, checks, both workflows, `CLAUDE.md`, pull request template | A blank page builds and `npm run check` passes |
 | 2 | Layout engine: solver, edit operations, built-in layouts | Unit tests cover minimum sizes, rounding, splitting and removing |
 | 3 | State: reducer, slot rules, focus, load and save | Every row of the slot rules table and every focus rule has a test |
-| 4 | Players on the canvas, with the add form: bring over v1’s Twitch code, then review it | Added streams play in the right slots, the Playwright canvas checks pass, and both faults are fixed with tests |
+| 4 | Players on the canvas, with the add form: bring over v1’s Twitch code, then review it | Added streams play in the right slots, the Playwright canvas checks pass, and the faults are fixed with tests |
 | 5 | Sidebar: layout picker, stream controls, reordering, focus, status | Every control works on a live stream, and reordering streams or toggling focus reloads nothing |
 | 6 | Chat | Switching chats and hiding the sidebar keep each chat connected |
 | 7 | Layout editor | A user can build, name, save, edit and delete a layout by mouse or keyboard |

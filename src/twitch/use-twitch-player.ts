@@ -20,6 +20,9 @@ function hasInteracted() {
   return navigator.userActivation?.hasBeenActive ?? true;
 }
 
+/** Twitch only starts a player once about half of it is visible. */
+const IN_VIEW_RATIO = 0.5;
+
 /** Mounts a Twitch embed in the returned ref and keeps it in line with preferences. */
 export function useTwitchPlayer(options: UseTwitchPlayerOptions) {
   const { channel, preferences, reloadToken } = options;
@@ -57,7 +60,17 @@ export function useTwitchPlayer(options: UseTwitchPlayerOptions) {
     window.addEventListener("click", sync);
     window.addEventListener("keydown", sync);
 
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries.at(-1);
+        if (entry) session.setInView(entry.intersectionRatio >= IN_VIEW_RATIO);
+      },
+      { threshold: IN_VIEW_RATIO },
+    );
+    observer.observe(hostRef.current);
+
     return () => {
+      observer.disconnect();
       window.removeEventListener("click", sync);
       window.removeEventListener("keydown", sync);
       session.destroy();
