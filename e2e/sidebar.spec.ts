@@ -139,7 +139,6 @@ test("rearranging the page reloads no player", async ({ page }) => {
   const loads = await fakeTwitch(page);
   await openWith(page, {}, ["mango", "apple", "zebra"]);
   await expectOnlyPlayers(page, 3);
-  await expect(layout(page).locator("option:checked")).toHaveText("1 + 2");
 
   for (const name of ["2 × 2", "1 + 3", "3 × 2", "3 × 3", "1 + 2"]) {
     await layout(page).selectOption(name);
@@ -171,6 +170,25 @@ test("rearranging the page reloads no player", async ({ page }) => {
 
   await page.waitForTimeout(1500);
   expect(loads.toSorted()).toEqual(["apple", "mango", "zebra"]);
+});
+
+test("automatic follows the number of streams, until and after another layout is picked", async ({ page }) => {
+  await fakeTwitch(page);
+  await openWith(page, {}, ["mango", "apple"]);
+  const shown = layout(page).locator("option:checked");
+  await expect(layout(page).locator("option").first()).toHaveText("Automatic (Side by side)");
+  await expect(shown).toHaveText("Automatic (Side by side)");
+  await addStreams(page, "zebra");
+  await expect(shown).toHaveText("Automatic (1 + 2)");
+
+  await layout(page).selectOption("3 × 3");
+  await addStreams(page, "peach");
+  await expect(shown).toHaveText("3 × 3");
+
+  await layout(page).selectOption("Automatic");
+  await expect(shown).toHaveText("Automatic (2 × 2)");
+  await page.reload();
+  await expect(shown).toHaveText("Automatic (2 × 2)");
 });
 
 test("the focus, the order and the settings survive a page reload", async ({ page }) => {

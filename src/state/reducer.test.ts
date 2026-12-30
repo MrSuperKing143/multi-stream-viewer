@@ -222,6 +222,14 @@ describe("layouts", () => {
     expect(name(state)).toBe("3 × 3");
   });
 
+  it("follows the number of streams again when the user picks automatic", () => {
+    let state = run(DEFAULT_STATE, add("aa", "bb"), pick("built-in-3x3"), { type: "pick-automatic-layout" });
+    expect(name(state)).toBe("Side by side");
+    state = run(state, add("cc"));
+    expect(name(state)).toBe("1 + 2");
+    expect(run(state, { type: "pick-automatic-layout" })).toBe(state);
+  });
+
   it("goes back to choosing by itself when the layout in use is deleted", () => {
     const state = run(start(columns, "aa", "bb"), { type: "delete-layout", layoutId: "columns" });
     expect(state).toMatchObject({ layouts: [], layoutPicked: false });

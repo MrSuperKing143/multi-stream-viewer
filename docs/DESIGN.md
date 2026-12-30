@@ -115,7 +115,7 @@ Building the 1 + 2 layout:
 | 3 × 2 | 6 | Three columns, two rows |
 | 3 × 3 | 9 | Three columns, three rows |
 
-Until the user picks a layout, the page uses the first of these with enough slots for the streams on the canvas. Streams taken off the canvas do not count. Past nine streams it stays on 3 × 3 and the rest are parked.
+Until the user picks a layout, the page uses the first of these with enough slots for the streams on the canvas. Streams taken off the canvas do not count. Past nine streams it stays on 3 × 3 and the rest are parked. The first choice in the layout picker is **Automatic**, which shows the layout in use and goes back to this after the user has picked another one.
 
 ### Which stream goes where
 

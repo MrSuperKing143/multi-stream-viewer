@@ -17,7 +17,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({ state, runtimes, saveFailed, dispatch, onReload }: SidebarProps) {
-  const { streams, layouts, activeLayoutId, sidebarOpen } = state;
+  const { streams, sidebarOpen } = state;
   const empty = streams.length === 0;
 
   return (
@@ -25,9 +25,14 @@ export function Sidebar({ state, runtimes, saveFailed, dispatch, onReload }: Sid
     <aside aria-label="Controls" className={styles.sidebar} hidden={!sidebarOpen}>
       <div className={styles.top}>
         <LayoutPicker
-          activeLayoutId={activeLayoutId}
-          layouts={layouts}
-          onPick={(layoutId) => dispatch({ type: "pick-layout", layoutId })}
+          onPick={(layoutId) =>
+            dispatch(
+              layoutId === null
+                ? { type: "pick-automatic-layout" }
+                : { type: "pick-layout", layoutId },
+            )
+          }
+          state={state}
         />
         <AddForm
           autoFocus={empty}

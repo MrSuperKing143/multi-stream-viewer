@@ -34,6 +34,8 @@ export type Action =
   /** Unmutes one stream and mutes the rest. */
   | { type: "solo"; channel: string }
   | { type: "pick-layout"; layoutId: string }
+  /** Goes back to following the number of streams. */
+  | { type: "pick-automatic-layout" }
   /** Adds or replaces one of the user's layouts, and picks it. */
   | { type: "save-layout"; layout: Layout }
   | { type: "delete-layout"; layoutId: string }
@@ -117,6 +119,9 @@ function apply(state: AppState, action: Action): AppState {
       return findLayout(state.layouts, action.layoutId)
         ? { ...state, activeLayoutId: action.layoutId, layoutPicked: true }
         : state;
+
+    case "pick-automatic-layout":
+      return { ...state, layoutPicked: false };
 
     case "save-layout": {
       const { layout } = action;
