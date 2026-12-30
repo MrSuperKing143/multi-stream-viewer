@@ -12,9 +12,12 @@ export default defineConfig({
     ...devices["Desktop Chrome"],
     baseURL: url,
     trace: "retain-on-failure",
+    // Playwright hides scrollbars, but the owner's browser shows them, and they take up space.
+    launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] },
   },
   webServer: {
-    command: "npx vite preview --port 4319 --strictPort",
+    // Vite otherwise refuses to start while the owner has a preview open.
+    command: "npx vite preview --port 4319 --strictPort --bypass-lock",
     url,
   },
 });

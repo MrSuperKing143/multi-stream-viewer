@@ -78,6 +78,25 @@ test("every control fits inside the sidebar", async ({ page }) => {
   expect(await page.getByRole("list").evaluate((list) => list.scrollWidth - list.clientWidth)).toBe(0);
 });
 
+test("the page itself never scrolls, with the sidebar shown or hidden", async ({ page }) => {
+  await fakeTwitch(page);
+  await openWith(page, { activeLayoutId: "built-in-1-3", layoutPicked: true }, ["mango", "apple", "zebra", "peach"]);
+  await expectOnlyPlayers(page, 4);
+  const overflow = () =>
+    page.evaluate(() => {
+      const { scrollWidth, scrollHeight, clientWidth, clientHeight } = document.documentElement;
+      return {
+        content: [scrollWidth - clientWidth, scrollHeight - clientHeight],
+        scrollbars: [window.innerWidth - clientWidth, window.innerHeight - clientHeight],
+      };
+    });
+  const none = { content: [0, 0], scrollbars: [0, 0] };
+  expect(await overflow()).toEqual(none);
+  await button(page, "Hide sidebar").click();
+  await expect(page.getByRole("complementary")).toBeHidden();
+  expect(await overflow()).toEqual(none);
+});
+
 test("mute all and pause all work on every stream, and turn into their opposite", async ({ page }) => {
   await fakeTwitch(page);
   await openWith(page, {}, ["mango", "apple"]);

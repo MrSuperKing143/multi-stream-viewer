@@ -13,8 +13,9 @@
   color: var(--text-muted);
   background: var(--panel);
 
+  /* Inside the border. One pixel more would make the whole page scroll. */
   & svg {
-    width: 1rem;
+    width: 100%;
   }
 
   &:focus-visible {
