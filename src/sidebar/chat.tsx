@@ -12,6 +12,25 @@ interface ChatProps {
   onCycle: (direction: -1 | 1) => void;
 }
 
+function ChatFrame({ channel, open }: { channel: string; open: boolean }) {
+  // When the channel raids another, Twitch sends the chat to a page that refuses to be in a frame.
+  // Where the chat went cannot be read from here, but a second load means that it left. The new key
+  // then replaces the iframe, whose own first load is the odd one again.
+  const [loads, setLoads] = useState(0);
+
+  return (
+    <iframe
+      // Extensions such as FrankerFaceZ copy messages from inside the chat. Browsers block that by default.
+      allow="clipboard-write"
+      className={open ? styles.open : undefined}
+      key={Math.floor(loads / 2)}
+      onLoad={() => setLoads((count) => count + 1)}
+      src={`https://www.twitch.tv/embed/${channel}/chat?parent=${window.location.hostname}&darkpopout`}
+      title={`${channel} chat`}
+    />
+  );
+}
+
 export function Chat({ channels, openChannel, visible, onCycle }: ChatProps) {
   // Each chat is a whole Twitch page, so load it when it is first opened, then keep it connected.
   const [loaded, setLoaded] = useState<string[]>([]);
@@ -48,14 +67,7 @@ export function Chat({ channels, openChannel, visible, onCycle }: ChatProps) {
       </div>
       <div className={styles.frames}>
         {loaded.map((channel) => (
-          <iframe
-            // Extensions such as FrankerFaceZ copy messages from inside the chat. Browsers block that by default.
-            allow="clipboard-write"
-            className={channel === openChannel ? styles.open : undefined}
-            key={channel}
-            src={`https://www.twitch.tv/embed/${channel}/chat?parent=${window.location.hostname}&darkpopout`}
-            title={`${channel} chat`}
-          />
+          <ChatFrame channel={channel} key={channel} open={channel === openChannel} />
         ))}
       </div>
     </section>
