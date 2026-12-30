@@ -1,0 +1,12 @@
+.sidebar {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  background: var(--panel);
+}
+
+.problem {
+  color: var(--danger);
+}

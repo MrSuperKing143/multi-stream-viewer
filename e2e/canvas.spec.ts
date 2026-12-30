@@ -1,0 +1,110 @@
+import { expect, test } from "@playwright/test";
+
+import { builtInLayouts } from "../src/layout/built-in";
+import { slotIds } from "../src/layout/edit";
+import { fakeTwitch } from "./fake-twitch";
+import {
+  addStreams,
+  canvasOf,
+  expectNothingCoversPlayers,
+  expectOnlyPlayers,
+  openWith,
+  playerOf,
+  playerRects,
+} from "./viewer";
+
+const windows = [
+  { width: 1920, height: 1080 },
+  { width: 1366, height: 768 },
+  { width: 1000, height: 600 },
+];
+
+for (const { id, name, root } of builtInLayouts) {
+  for (const viewport of windows) {
+    test(`${name} holds only uncovered players at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+      await fakeTwitch(page);
+      await page.setViewportSize(viewport);
+      const slots = slotIds(root).length;
+      // One more stream than fits, which must not appear.
+      const channels = Array.from({ length: slots + 1 }, (_, index) => `stream_${index + 1}`);
+      await openWith(page, { activeLayoutId: id, layoutPicked: true }, channels);
+
+      await expectOnlyPlayers(page, slots);
+      await expect(playerOf(page, `stream_${slots + 1}`)).toHaveCount(0);
+      await expectNothingCoversPlayers(page);
+
+      const rects = await playerRects(page);
+      for (const a of rects) {
+        expect(a.width).toBeGreaterThanOrEqual(400);
+        expect(a.height).toBeGreaterThanOrEqual(300);
+        for (const b of rects) {
+          const apart =
+            a === b ||
+            a.left + a.width <= b.left ||
+            b.left + b.width <= a.left ||
+            a.top + a.height <= b.top ||
+            b.top + b.height <= a.top;
+          expect(apart, `${a.channel} and ${b.channel} overlap`).toBe(true);
+        }
+      }
+
+      // The players reach the end of what can be scrolled to, and go no further.
+      const canvas = await canvasOf(page).evaluate((element) => ({
+        width: element.scrollWidth,
+        height: element.scrollHeight,
+      }));
+      expect(Math.max(...rects.map(({ left, width }) => left + width))).toBe(canvas.width);
+      expect(Math.max(...rects.map(({ top, height }) => top + height))).toBe(canvas.height);
+    });
+  }
+}
+
+test("streams fill the slots in list order, not in alphabetical order", async ({ page }) => {
+  await fakeTwitch(page);
+  await page.setViewportSize({ width: 1950, height: 904 });
+  await page.goto("/");
+  await addStreams(page, "zebra mango apple");
+
+  // 1600 px of canvas in the 1 + 2 layout.
+  await expectOnlyPlayers(page, 3);
+  expect(await playerRects(page)).toEqual([
+    { channel: "apple", left: 1068, top: 454, width: 532, height: 450 },
+    { channel: "mango", left: 1068, top: 0, width: 532, height: 450 },
+    { channel: "zebra", left: 0, top: 0, width: 1064, height: 904 },
+  ]);
+});
+
+test("adding streams and resizing the window reload no player", async ({ page }) => {
+  const loads = await fakeTwitch(page);
+  await page.goto("/");
+
+  // Each new one sorts to a different place among the others, and changes the layout.
+  for (const channel of ["mango", "apple", "zebra", "banana", "peach"]) {
+    await addStreams(page, channel);
+    await expect(playerOf(page, channel).locator("iframe")).toBeVisible();
+  }
+  for (const viewport of windows) await page.setViewportSize(viewport);
+
+  await expectOnlyPlayers(page, 5);
+  await page.waitForTimeout(1500);
+  expect(loads.toSorted()).toEqual(["apple", "banana", "mango", "peach", "zebra"]);
+});
+
+test("streams keep their order after a page reload", async ({ page }) => {
+  await fakeTwitch(page);
+  await page.goto("/");
+  await addStreams(page, "zebra mango apple");
+  await expectOnlyPlayers(page, 3);
+  const before = await playerRects(page);
+
+  // Straight away, so this also covers saving when the page closes.
+  await page.reload();
+  await expectOnlyPlayers(page, 3);
+  expect(await playerRects(page)).toEqual(before);
+});
+
+test("an empty page is a blank canvas with the add form focused", async ({ page }) => {
+  await page.goto("/");
+  await expect(canvasOf(page)).toBeEmpty();
+  await expect(page.getByRole("textbox", { name: "Twitch channel names or links" })).toBeFocused();
+});

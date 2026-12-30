@@ -1,6 +1,17 @@
 :root {
   --wall: #1a1c20;
+  --panel: #26282d;
+  --raised: #33363d;
+  --raised-hover: #3e424a;
+  --line: #454953;
+  --control-line: #7c828e;
   --text: #eef0f3;
+  --text-muted: #adb2bc;
+  /* Amber means you can hear it. Violet means it is focused, as a stream or by the keyboard. */
+  --sound: #ffb733;
+  --focused: #a98bff;
+  --danger: #ff9a90;
+  --radius: 4px;
   color-scheme: dark;
 }
 
@@ -15,4 +26,68 @@ body {
   line-height: 1.4;
   color: var(--text);
   background: var(--wall);
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+select,
+input:not([type="range"], [type="checkbox"]) {
+  min-height: 2rem;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+
+input:not([type="range"], [type="checkbox"]) {
+  border-color: var(--control-line);
+  background: var(--wall);
+}
+
+input[type="range"],
+input[type="checkbox"] {
+  accent-color: var(--text);
+}
+
+button,
+select,
+input[type="checkbox"],
+input[type="range"] {
+  cursor: pointer;
+}
+
+button:hover:not(:disabled),
+select:hover:not(:disabled) {
+  background: var(--raised-hover);
+}
+
+button:disabled,
+select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+button svg {
+  display: block;
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focused);
+  outline-offset: 1px;
 }

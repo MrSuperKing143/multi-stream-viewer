@@ -1,0 +1,30 @@
+.canvas {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: #000;
+  scrollbar-width: thin;
+}
+
+/* Never on the page for longer than it takes to measure it. */
+.probe {
+  position: absolute;
+  top: -100px;
+  width: 50px;
+  height: 50px;
+  overflow: scroll;
+  scrollbar-width: thin;
+}
+
+/* Twitch does not start a player that anything covers, not even with a transparent border. */
+.player {
+  position: absolute;
+
+  /* Twitch inserts its own iframe here. */
+  & iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+}

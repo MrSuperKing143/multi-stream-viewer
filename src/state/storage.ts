@@ -1,6 +1,7 @@
 import { builtInLayouts } from "../layout/built-in";
 import { slotIds } from "../layout/edit";
 import type { Layout, LayoutNode } from "../layout/types";
+import { isChannelName } from "../twitch/channels";
 import { DEFAULT_PREFERENCES, DEFAULT_STATE, settle } from "./reducer";
 import type { AppState, Stream } from "./types";
 
@@ -47,8 +48,7 @@ export function restoreState(input: unknown): AppState {
 function restoreStream(input: unknown): Stream[] {
   const saved = record(input);
   const { channel, volume } = saved;
-  // Channel names go into URLs, so never trust them to still be plain names.
-  if (typeof channel !== "string" || !/^[a-z0-9_]{2,25}$/.test(channel)) return [];
+  if (typeof channel !== "string" || !isChannelName(channel)) return [];
 
   return [
     {
