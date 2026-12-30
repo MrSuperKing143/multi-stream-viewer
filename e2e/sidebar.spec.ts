@@ -209,6 +209,7 @@ test("the focus, the order and the settings survive a page reload", async ({ pag
 });
 
 test("a dragged row moves up and down only, over the players too, and counts when it is dropped", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 950 });
   const { players: loads } = await fakeTwitch(page);
   await openWith(page, {}, ["mango", "apple", "zebra"]);
   await expectOnlyPlayers(page, 3);
@@ -237,6 +238,7 @@ test("a dragged row moves up and down only, over the players too, and counts whe
 });
 
 test("Escape cancels a drag", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 950 });
   await fakeTwitch(page);
   await openWith(page, {}, ["mango", "apple", "zebra"]);
   await drag(page, "mango", 0, 150);
@@ -247,6 +249,8 @@ test("Escape cancels a drag", async ({ page }) => {
 });
 
 test("the list shows four streams, and scrolls while a row is dragged near its edge", async ({ page }) => {
+  // In a shorter window, the list gives up space to chat.
+  await page.setViewportSize({ width: 1280, height: 950 });
   await fakeTwitch(page);
   const channels = ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"].map((name) => `${name}_tv`);
   await openWith(page, {}, channels);

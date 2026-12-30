@@ -46,6 +46,17 @@ for (const { width, height } of [
     // Everything can be reached by scrolling the sidebar, and the page stays put.
     await button(page, "Next chat").click();
     await expect(page.getByRole("heading", { name: "apple chat" })).toBeInViewport();
+    // Twitch's own header and message box take up to 270 px. The rest is for the messages.
+    const chat = page.locator("iframe[title='apple chat']");
+    expect((await chat.boundingBox())?.height).toBeGreaterThanOrEqual(398);
+    if (width >= 640) {
+      const [list, feed] = await Promise.all([page.getByRole("list").boundingBox(), chat.boundingBox()]);
+      expect(feed?.x).toBeGreaterThanOrEqual((list?.x ?? 0) + (list?.width ?? 0));
+    }
+    if (height >= 800) {
+      await chat.scrollIntoViewIfNeeded();
+      await expect(chat).toBeInViewport({ ratio: 0.99 });
+    }
     expect(await pageOverflow(page)).toEqual([0, 0]);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
 

@@ -96,17 +96,19 @@ test("the open chat returns after a page reload, and waits for a hidden sidebar"
   expect(chats).toEqual(["mango", "apple", "apple"]);
 });
 
-test("chat keeps a usable height with a full list and in a short window", async ({ page }) => {
+test("chat keeps room for messages with a full list and in a short window", async ({ page }) => {
   await fakeTwitch(page);
   await page.setViewportSize({ width: 1366, height: 768 });
   await openWith(page, {}, ["s1", "s2", "s3", "s4", "s5", "s6"].map((name) => `${name}_tv`));
   await expectOpen(page, "s1_tv");
   const box = await chat(page).boundingBox();
   expect(box && box.y + box.height).toBe(768);
-  expect(box?.height).toBeGreaterThan(250);
+  expect(box?.height).toBeGreaterThanOrEqual(440);
+  // The list gave up the space, and still shows two streams.
+  expect((await page.getByRole("list").boundingBox())?.height).toBeGreaterThanOrEqual(160);
 
   await page.setViewportSize({ width: 1366, height: 500 });
-  await expect.poll(async () => (await chat(page).boundingBox())?.height).toBe(240);
+  await expect.poll(async () => (await chat(page).boundingBox())?.height).toBe(440);
   const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
   expect(overflow).toBe(0);
 });

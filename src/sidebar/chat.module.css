@@ -1,7 +1,10 @@
 .chat {
   display: flex;
-  /* Takes the height that is left. In a very short window, the sidebar scrolls instead. */
-  flex: 1 0 15rem;
+  /*
+   * Takes the height that is left. Twitch's own header and message box need up to 270 px, so with
+   * less than this there is no room for messages. In a short window, the sidebar scrolls instead.
+   */
+  flex: 1 0 27.5rem;
   flex-direction: column;
   border-top: 1px solid var(--line);
 }

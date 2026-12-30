@@ -63,33 +63,35 @@ export function Sidebar({
         />
       ) : null}
       <div className={styles.watch} hidden={editing !== null}>
-        <div className={styles.top}>
-          <LayoutPicker
-            editRef={editRef}
-            onEdit={() => setEditing(startDraft(state))}
-            onPick={(layoutId) =>
-              dispatch(
-                layoutId === null
-                  ? { type: "pick-automatic-layout" }
-                  : { type: "pick-layout", layoutId },
-              )
-            }
-            state={state}
-          />
-          <AddForm
-            autoFocus={empty}
-            existingChannels={channels}
-            onAdd={(channels) => dispatch({ type: "add-streams", channels })}
-          />
-          {saveFailed ? (
-            <p className={styles.problem} role="status">
-              Your browser won’t save changes, so they will be lost when you close this page.
-            </p>
-          ) : null}
+        <div className={styles.controls}>
+          <div className={styles.top}>
+            <LayoutPicker
+              editRef={editRef}
+              onEdit={() => setEditing(startDraft(state))}
+              onPick={(layoutId) =>
+                dispatch(
+                  layoutId === null
+                    ? { type: "pick-automatic-layout" }
+                    : { type: "pick-layout", layoutId },
+                )
+              }
+              state={state}
+            />
+            <AddForm
+              autoFocus={empty}
+              existingChannels={channels}
+              onAdd={(channels) => dispatch({ type: "add-streams", channels })}
+            />
+            {saveFailed ? (
+              <p className={styles.problem} role="status">
+                Your browser won’t save changes, so they will be lost when you close this page.
+              </p>
+            ) : null}
+          </div>
+          {empty ? null : (
+            <StreamList dispatch={dispatch} onReload={onReload} runtimes={runtimes} state={state} />
+          )}
         </div>
-        {empty ? null : (
-          <StreamList dispatch={dispatch} onReload={onReload} runtimes={runtimes} state={state} />
-        )}
         {chatChannel === null ? null : (
           <Chat
             channels={channels}
