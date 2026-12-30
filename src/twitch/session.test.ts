@@ -378,6 +378,29 @@ describe("recovering from problems", () => {
     expect(FakePlayer.all).toHaveLength(2);
   });
 
+  it("retries again on a later slow start, once the stream has played", async () => {
+    FakePlayer.startsOnPlay = false;
+    const { player, set, status } = await start();
+    player.emit("ready");
+    await vi.advanceTimersByTimeAsync(18_000);
+    expect(FakePlayer.all).toHaveLength(2);
+    FakePlayer.startsOnPlay = true;
+    FakePlayer.latest.emit("ready");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(status()).toBe("playing");
+
+    // A hanging quality change rebuilds the embed, which is slow to start again.
+    FakePlayer.startsOnPlay = false;
+    set({ quality: "480p30" });
+    FakePlayer.latest.playback = "Buffering";
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(FakePlayer.all).toHaveLength(3);
+    FakePlayer.latest.emit("ready");
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(status()).toBe("starting");
+    expect(FakePlayer.latest.calls.filter((call) => call === "play")).toHaveLength(2);
+  });
+
   it("rebuilds an embed that hangs on a quality change, keeping the choice", async () => {
     const { player, set, status } = await start();
     player.emit("ready");

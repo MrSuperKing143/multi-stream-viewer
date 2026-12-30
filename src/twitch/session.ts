@@ -179,6 +179,7 @@ export class TwitchSession {
       }
 
       this.started = true;
+      this.startAttempts = 0;
       this.blocked = false;
       this.stalled = false;
       this.offline = false;
