@@ -96,12 +96,12 @@ Building the 1 + 2 layout:
 
 ### The editor
 
-- It is a small live preview inside the sidebar. Dividers are dragged there, never on the canvas.
-- Selecting a slot offers **Split right**, **Split down** and **Remove**. Remove is disabled on the only slot. Selecting a split offers **Make equal**.
-- Dividers can also be moved with the arrow keys.
+- It is a small live preview inside the sidebar, in the shape of the canvas. Dividers are dragged there, never on the canvas.
+- Selecting a slot offers **Split right**, **Split down** and **Remove**. Remove is disabled on the only slot. Selecting a split, by clicking one of its dividers, offers **Make equal**.
+- Dividers can also be moved with the arrow keys. Escape cancels a drag.
 - The canvas changes only on **Save**, so streams do not keep resizing during an edit. Saving a layout also selects it. **Cancel** discards the draft.
-- Layouts can be named, duplicated and deleted. Editing a built-in layout makes a copy. Deleting the layout in use goes back to choosing one automatically.
-- The editor warns when a layout would need scrolling at the current window size.
+- Layouts can be named, duplicated and deleted. Editing a built-in layout makes a copy. A copy is not saved until the user presses **Save**. Delete asks first, inside the sidebar. Deleting the layout in use goes back to choosing one automatically.
+- The editor warns when a layout would need scrolling at the current window size, or when the smallest slots will be larger than the preview shows, because of Twitch’s minimum size.
 
 ### Built-in layouts
 

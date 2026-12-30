@@ -1,6 +1,15 @@
 import { solveLayout, type Size, type SolvedLayout } from "./solve";
 import type { LayoutNode } from "./types";
 
+/** Pixels between two slots on the canvas. */
+export const SLOT_GAP = 4;
+
+/** The canvas as the browser shows it, scrollbars included, and how wide a scrollbar is. */
+export interface Measured {
+  size: Size;
+  scrollbar: number;
+}
+
 export interface FittedLayout {
   solved: SolvedLayout;
   scrollsX: boolean;

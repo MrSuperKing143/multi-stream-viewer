@@ -2,6 +2,7 @@ import { useEffect, useReducer, useRef, useState } from "react";
 
 import styles from "./app.module.css";
 import { Canvas } from "./canvas/canvas";
+import type { Measured } from "./layout/fit";
 import { ChevronLeftIcon, ChevronRightIcon } from "./sidebar/icons";
 import { Sidebar } from "./sidebar/sidebar";
 import { reducer } from "./state/reducer";
@@ -16,6 +17,7 @@ export function App() {
   // What each player is doing, and how often the user reloaded it. Neither is ever saved.
   const [runtimes, setRuntimes] = useState<Record<string, PlayerRuntime | undefined>>({});
   const [reloads, setReloads] = useState<Record<string, number>>({});
+  const [measured, setMeasured] = useState<Measured | null>(null);
   const { sidebarOpen } = state;
   const toggleLabel = sidebarOpen ? "Hide sidebar" : "Show sidebar";
 
@@ -23,6 +25,8 @@ export function App() {
     <main className={styles.page}>
       <Canvas
         focusedChannel={state.focusedChannel}
+        measured={measured}
+        onMeasure={setMeasured}
         onPreferences={(channel, preferences) =>
           dispatch({ type: "set-preferences", channel, preferences })
         }
@@ -45,6 +49,7 @@ export function App() {
       </button>
       <Sidebar
         dispatch={dispatch}
+        measured={measured}
         onReload={(channel) =>
           setReloads((current) => ({ ...current, [channel]: (current[channel] ?? 0) + 1 }))
         }

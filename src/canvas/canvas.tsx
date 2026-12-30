@@ -1,7 +1,6 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffectEvent, useLayoutEffect, useRef } from "react";
 
-import { fitLayout } from "../layout/fit";
-import type { Size } from "../layout/solve";
+import { fitLayout, type Measured, SLOT_GAP } from "../layout/fit";
 import type { LayoutNode } from "../layout/types";
 import { placeStreams } from "../state/slots";
 import type { Preferences, Stream } from "../state/types";
@@ -9,12 +8,13 @@ import type { PlayerRuntime } from "../twitch/runtime";
 import styles from "./canvas.module.css";
 import { Player } from "./player";
 
-const GAP = 4;
-
 interface CanvasProps {
   streams: Stream[];
   root: LayoutNode;
   focusedChannel: string | null;
+  /** What `onMeasure` last reported. Null until then, when there are no players either. */
+  measured: Measured | null;
+  onMeasure: (measured: Measured) => void;
   /** A player is rebuilt when its number here changes. */
   reloads: Record<string, number>;
   onPreferences: (channel: string, preferences: Partial<Preferences>) => void;
@@ -27,12 +27,14 @@ export function Canvas({
   streams,
   root,
   focusedChannel,
+  measured,
+  onMeasure,
   reloads,
   onPreferences,
   onRuntime,
 }: CanvasProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const [measured, setMeasured] = useState<{ size: Size; scrollbar: number } | null>(null);
+  const report = useEffectEvent(onMeasure);
 
   useLayoutEffect(() => {
     const element = ref.current;
@@ -42,7 +44,7 @@ export function Canvas({
     const observer = new ResizeObserver(([entry]) => {
       const box = entry?.borderBoxSize[0];
       if (!box) return;
-      setMeasured({
+      report({
         size: { width: box.inlineSize, height: box.blockSize },
         scrollbar: measureScrollbar(),
       });
@@ -51,7 +53,7 @@ export function Canvas({
     return () => observer.disconnect();
   }, []);
 
-  const fitted = measured && fitLayout(root, measured.size, GAP, measured.scrollbar);
+  const fitted = measured && fitLayout(root, measured.size, SLOT_GAP, measured.scrollbar);
   const rects = new Map(fitted?.solved.slots.map((rect) => [rect.id, rect]));
   const { canvas: slotByChannel } = placeStreams(streams, root, focusedChannel);
 

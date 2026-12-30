@@ -13,6 +13,16 @@
   }
 }
 
+.watch {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
 .top {
   display: grid;
   flex: none;

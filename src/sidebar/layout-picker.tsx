@@ -1,3 +1,5 @@
+import type { Ref } from "react";
+
 import { builtInLayouts } from "../layout/built-in";
 import type { Layout } from "../layout/types";
 import { activeLayout } from "../state/slots";
@@ -10,15 +12,18 @@ interface LayoutPickerProps {
   state: AppState;
   /** Null for automatic. */
   onPick: (layoutId: string | null) => void;
+  onEdit: () => void;
+  editRef: Ref<HTMLButtonElement>;
 }
 
-export function LayoutPicker({ state, onPick }: LayoutPickerProps) {
+export function LayoutPicker({ state, onPick, onEdit, editRef }: LayoutPickerProps) {
   const { layouts, activeLayoutId, layoutPicked } = state;
 
   return (
-    <label className={styles.layout}>
-      Layout
+    <div className={styles.layout}>
+      <label htmlFor="layout">Layout</label>
       <select
+        id="layout"
         onChange={({ target }) => onPick(target.value === AUTOMATIC ? null : target.value)}
         value={layoutPicked ? activeLayoutId : AUTOMATIC}
       >
@@ -28,7 +33,10 @@ export function LayoutPicker({ state, onPick }: LayoutPickerProps) {
         <optgroup label="Built in">{builtInLayouts.map(toOption)}</optgroup>
         {layouts.length > 0 ? <optgroup label="Yours">{layouts.map(toOption)}</optgroup> : null}
       </select>
-    </label>
+      <button onClick={onEdit} ref={editRef} type="button">
+        Edit
+      </button>
+    </div>
   );
 }
 
