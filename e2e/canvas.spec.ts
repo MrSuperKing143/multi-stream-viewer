@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { builtInLayouts } from "../src/layout/built-in";
 import { slotIds } from "../src/layout/edit";
+import { STORAGE_KEY } from "../src/state/storage";
 import { fakeTwitch } from "./fake-twitch";
 import {
   addStreams,
@@ -107,6 +108,30 @@ test("a pause caused by scrolling is not saved, and ends when the player is back
 
   await canvasOf(page).evaluate((canvas) => canvas.scrollTo(0, 0));
   await expect.poll(isPaused).toBe(false);
+});
+
+test("a pause caused by switching browser tabs is not saved, and ends when the tab is back", async ({ page }) => {
+  await fakeTwitch(page);
+  await openWith(page, {}, ["mango"]);
+  const isPaused = () => page.evaluate(() => window.fakePlayers?.mango?.isPaused());
+  // Playwright always shows its pages, so say what the browser would.
+  const setHidden = (hidden: boolean) =>
+    page.evaluate((value) => {
+      Object.defineProperty(document, "hidden", { value, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+  await expect.poll(isPaused).toBe(false);
+  // Twitch's own pause and the user's only look alike once the player has settled.
+  await page.waitForTimeout(1600);
+
+  await setHidden(true);
+  await page.evaluate(() => window.fakePlayers?.mango?.pause());
+  await page.waitForTimeout(1500);
+  expect(await isPaused()).toBe(true);
+
+  await setHidden(false);
+  await expect.poll(isPaused).toBe(false);
+  expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)).not.toContain('"paused":true');
 });
 
 test("streams keep their order after a page reload", async ({ page }) => {

@@ -38,7 +38,6 @@ export function useTwitchPlayer(options: UseTwitchPlayerOptions) {
         preferences,
         loadTwitch: loadTwitchEmbedScript,
         hasInteracted,
-        isPageHidden: () => document.hidden,
         onRuntime,
         onPreferences,
       }),
@@ -54,10 +53,14 @@ export function useTwitchPlayer(options: UseTwitchPlayerOptions) {
     // The first click on the page is what lets blocked players start.
     const stopWaiting = onFirstInteraction(window, hasInteracted, () => session.sync());
 
+    let inView = true;
+    const updateVisible = () => session.setVisible(inView && !document.hidden);
+    updateVisible();
+    document.addEventListener("visibilitychange", updateVisible);
     const observer = new IntersectionObserver(
       (entries) => {
-        const entry = entries.at(-1);
-        if (entry) session.setInView(entry.intersectionRatio >= IN_VIEW_RATIO);
+        inView = (entries.at(-1)?.intersectionRatio ?? 0) >= IN_VIEW_RATIO;
+        updateVisible();
       },
       { threshold: IN_VIEW_RATIO },
     );
@@ -65,6 +68,7 @@ export function useTwitchPlayer(options: UseTwitchPlayerOptions) {
 
     return () => {
       observer.disconnect();
+      document.removeEventListener("visibilitychange", updateVisible);
       stopWaiting();
       session.destroy();
       sessionRef.current = null;

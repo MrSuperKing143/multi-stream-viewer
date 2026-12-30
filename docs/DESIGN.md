@@ -207,7 +207,7 @@ Do this in step 4, in separate commits, so that any new playback problem can be 
 | --- | --- | --- |
 | The start retry count never resets. A player that recovered once is reported as stalled on its next slow start, with no retry. | Fault | Reset the count on `playing` |
 | If a stream goes offline, comes back and does not start by itself, it shows as paused and is never retried | Fault | Treat `online` as a new start, so the normal retries apply |
-| Twitch pauses a player that is scrolled out of view and leaves it paused. The pause was saved as the user’s choice. Found on live Twitch in step 4. | Fault | Never save a pause made out of view, and play again once the player is back |
+| Twitch pauses a player that is scrolled out of view or in a background tab, and leaves it paused. The pause was saved as the user’s choice. Found on live Twitch in step 4. | Fault | Never save a pause made while the player is hidden, and play again once it is back |
 | Start timers keep running in a background tab or out of view, where Twitch cannot autoplay, so players are rebuilt and reported as stalled for no reason | Improvement | Pause the start timers while the page is hidden or the player is out of view |
 | Every session asks Twitch for the quality list once a second | Improvement | Ask when playback starts and when the quality changes, until the whole list has arrived |
 | Every session handles every click and key press on the page | Improvement | Stop listening after the first one that the browser counts as interaction, which is all it needs |
@@ -234,7 +234,7 @@ v1 learned these from live Twitch:
 - `isPaused()` is true for an offline channel. Wait for the `playing` event to know that playback began.
 - Changing quality mid-stream can buffer forever. The session rebuilds the player if that happens.
 - Twitch starts a player only once about half of it is visible. One that starts out of view waits, and starts by itself when it is scrolled into view.
-- Twitch pauses a player that is scrolled out of view, sound on or off, and does not resume it. It can ignore `play()` for the first quarter of a second after the player is back.
+- Twitch pauses a player that is scrolled out of view or in a background tab, sound on or off, and does not resume it. In a background tab, it leaves a player running if the user pressed play inside that player since it loaded. It can ignore `play()` for the first quarter of a second after the player is back.
 - `online` also fires on every normal start of a live channel.
 - Getters return old values for about a second after a command.
 - Some players become ready and never start. The session retries, rebuilds once, then reports `stalled`.
@@ -458,7 +458,7 @@ npm run preview
 Open the `localhost` address it prints. Use a normal, visible browser window, because background tabs block autoplay. Claude Code lists what to try after each step.
 
 - **Steps 1 to 3** have nothing to watch. Claude Code reports the check results instead.
-- **Step 4** needs one extra check: in a layout that scrolls, see whether a player that starts out of view begins playing once it is scrolled into view. It did in Claude Code’s own live test. Also check that a stream which was scrolled away plays again when it is back. If either stays stopped, tell Claude Code before moving on.
+- **Step 4** needs one extra check: in a layout that scrolls, see whether a player that starts out of view begins playing once it is scrolled into view. It did in Claude Code’s own live test. Also check that a stream which was scrolled away plays again when it is back, and that streams play again after switching to another browser tab and back. If either stays stopped, tell Claude Code before moving on.
 - **Step 8** needs v1’s saved data, which the browser keeps separately for the live site and `localhost`. On the live site, run `copy(localStorage.getItem("multi-stream-viewer:v2"))` in the browser console. On `localhost`, run `localStorage.removeItem("multi-stream-viewer:v3")`, then `localStorage.setItem("multi-stream-viewer:v2", '<paste>')`, and reload.
 
 ### Deploying

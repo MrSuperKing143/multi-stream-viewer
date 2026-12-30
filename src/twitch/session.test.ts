@@ -109,7 +109,7 @@ async function start({
   interacted?: boolean;
   loadTwitch?: () => Promise<TwitchEmbed.Namespace>;
 } = {}) {
-  const page = { interacted, hidden: false };
+  const page = { interacted };
   const runtimes: PlayerRuntime[] = [];
   const adopted: Array<Partial<Preferences>> = [];
   let wanted = { ...DEFAULT_PREFERENCES, ...preferences };
@@ -120,7 +120,6 @@ async function start({
     preferences: wanted,
     loadTwitch,
     hasInteracted: () => page.interacted,
-    isPageHidden: () => page.hidden,
     onRuntime: (runtime) => runtimes.push(runtime),
     // As in the app, an adopted change comes straight back as a preference.
     onPreferences: (changes) => {
@@ -307,20 +306,20 @@ describe("copying changes back from the embed", () => {
   });
 });
 
-describe("scrolling a player out of view, which makes Twitch pause it", () => {
+describe("hiding a player by scrolling or switching tabs, which makes Twitch pause it", () => {
   it("saves nothing, and plays again once the player is back", async () => {
     const { session, player, adopted, status } = await start();
     player.emit("ready");
     await vi.advanceTimersByTimeAsync(5000);
 
-    session.setInView(false);
+    session.setVisible(false);
     player.pause();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(adopted).toEqual([]);
     expect(status()).toBe("paused");
 
     player.calls = [];
-    session.setInView(true);
+    session.setVisible(true);
     // Twitch ignores a play command that comes too soon.
     expect(player.calls).toEqual([]);
     await vi.advanceTimersByTimeAsync(1000);
@@ -333,9 +332,9 @@ describe("scrolling a player out of view, which makes Twitch pause it", () => {
     const { session, player, adopted, status } = await start();
     player.emit("ready");
     await vi.advanceTimersByTimeAsync(5000);
-    session.setInView(false);
+    session.setVisible(false);
     await vi.advanceTimersByTimeAsync(300);
-    session.setInView(true);
+    session.setVisible(true);
     player.pause();
     await vi.advanceTimersByTimeAsync(3000);
     expect(adopted).toEqual([]);
@@ -347,10 +346,10 @@ describe("scrolling a player out of view, which makes Twitch pause it", () => {
     player.emit("ready");
     await vi.advanceTimersByTimeAsync(5000);
     for (let round = 0; round < 3; round++) {
-      session.setInView(false);
+      session.setVisible(false);
       player.pause();
       await vi.advanceTimersByTimeAsync(1000);
-      session.setInView(true);
+      session.setVisible(true);
       await vi.advanceTimersByTimeAsync(1000);
       expect(status()).toBe("playing");
       await vi.advanceTimersByTimeAsync(200);
@@ -362,11 +361,11 @@ describe("scrolling a player out of view, which makes Twitch pause it", () => {
     const { session, player } = await start();
     player.emit("ready");
     await vi.advanceTimersByTimeAsync(5000);
-    session.setInView(false);
+    session.setVisible(false);
     player.pause();
     await vi.advanceTimersByTimeAsync(5000);
     FakePlayer.startsOnPlay = false;
-    session.setInView(true);
+    session.setVisible(true);
     await vi.advanceTimersByTimeAsync(19_000);
     expect(FakePlayer.all).toHaveLength(2);
   });
@@ -375,12 +374,12 @@ describe("scrolling a player out of view, which makes Twitch pause it", () => {
     const { session, player, set, adopted } = await start();
     player.emit("ready");
     await vi.advanceTimersByTimeAsync(5000);
-    session.setInView(false);
+    session.setVisible(false);
     player.pause();
     await vi.advanceTimersByTimeAsync(5000);
     set({ paused: true });
     player.calls = [];
-    session.setInView(true);
+    session.setVisible(true);
     await vi.advanceTimersByTimeAsync(5000);
     expect(player.calls).toEqual([]);
 
@@ -495,14 +494,10 @@ describe("recovering from problems", () => {
     expect(FakePlayer.all).toHaveLength(2);
   });
 
-  it.each(["in a background tab", "out of view"])("waits for a player %s, which cannot start", async (where) => {
+  it("waits for a hidden player, which cannot start", async () => {
     FakePlayer.startsOnPlay = false;
-    const { session, page, player, status } = await start();
-    const setCanStart = (canStart: boolean) => {
-      if (where === "out of view") session.setInView(canStart);
-      else page.hidden = !canStart;
-    };
-    setCanStart(false);
+    const { session, player, status } = await start();
+    session.setVisible(false);
     player.emit("ready");
     player.calls = [];
     await vi.advanceTimersByTimeAsync(120_000);
@@ -510,7 +505,7 @@ describe("recovering from problems", () => {
     expect(status()).toBe("starting");
 
     // It then gets the whole time to start by itself, before the usual retry.
-    setCanStart(true);
+    session.setVisible(true);
     await vi.advanceTimersByTimeAsync(7000);
     expect(player.calls).toEqual([]);
     await vi.advanceTimersByTimeAsync(3000);

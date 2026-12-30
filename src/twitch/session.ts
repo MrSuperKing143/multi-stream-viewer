@@ -17,8 +17,6 @@ export interface TwitchSessionOptions {
   loadTwitch: () => Promise<TwitchEmbed.Namespace>;
   /** Whether the viewer has clicked or typed on the page, inside an embed included. */
   hasInteracted: () => boolean;
-  /** Whether the page is in a background tab, where Twitch cannot start a player. */
-  isPageHidden: () => boolean;
   onRuntime: (runtime: PlayerRuntime) => void;
   /** The viewer changed something using Twitch's own controls. */
   onPreferences: (preferences: Partial<Preferences>) => void;
@@ -29,7 +27,7 @@ const POLL_MS = 1000;
 const COMMAND_SETTLE_MS = 1500;
 /** Lets "ended" or "offline" arrive before a pause is blamed on the viewer. */
 const PAUSE_SETTLE_MS = 800;
-/** Twitch can ignore play() in the first quarter of a second after a player comes into view. */
+/** Twitch can ignore play() in the first quarter of a second after a player becomes visible. */
 const RESUME_DELAY_MS = 1000;
 const OFFLINE_AFTER_PAUSE_MS = 30_000;
 const READY_TIMEOUT_MS = 20_000;
@@ -86,9 +84,9 @@ export class TwitchSession {
   private startHeld = false;
   private qualities: QualityOption[] = [];
   private qualitiesExpectedAt = 0;
-  private inView = true;
-  private cameIntoViewAt = 0;
-  private pausedOutOfView = false;
+  private visible = true;
+  private becameVisibleAt = 0;
+  private pausedWhileHidden = false;
 
   constructor(options: TwitchSessionOptions) {
     this.options = options;
@@ -121,13 +119,13 @@ export class TwitchSession {
   }
 
   /**
-   * Twitch pauses a player that is scrolled out of view, and leaves it paused afterwards.
-   * Call this when the player goes out of view or comes back.
+   * Twitch pauses a player that is scrolled out of view or in a background tab, leaves it paused
+   * afterwards, and does not start one there. Call this when that changes.
    */
-  setInView(inView: boolean) {
-    if (inView && !this.inView) this.cameIntoViewAt = Date.now();
-    this.inView = inView;
-    this.resumeInView();
+  setVisible(visible: boolean) {
+    if (visible && !this.visible) this.becameVisibleAt = Date.now();
+    this.visible = visible;
+    this.resumeWhenVisible();
   }
 
   destroy() {
@@ -209,7 +207,7 @@ export class TwitchSession {
       this.blocked = false;
       this.stalled = false;
       this.offline = false;
-      this.pausedOutOfView = false;
+      this.pausedWhileHidden = false;
     });
     on("play", () => {
       if (this.wanted.paused && this.options.hasInteracted() && !this.isSettling("paused")) {
@@ -218,8 +216,8 @@ export class TwitchSession {
     });
     // Also fires during a quality change, when isPaused() stays false.
     on("pause", () => {
-      const outOfView = !this.inView || Date.now() - this.cameIntoViewAt < COMMAND_SETTLE_MS;
-      this.later(PAUSE_SETTLE_MS, () => this.handlePause(outOfView));
+      const hidden = !this.visible || Date.now() - this.becameVisibleAt < COMMAND_SETTLE_MS;
+      this.later(PAUSE_SETTLE_MS, () => this.handlePause(hidden));
     });
 
     this.later(READY_TIMEOUT_MS, () => {
@@ -401,16 +399,16 @@ export class TwitchSession {
     this.adopt(changes);
   }
 
-  private handlePause(outOfView: boolean) {
+  private handlePause(hidden: boolean) {
     const paused = this.attempt((player) => player.isPaused() && !player.getEnded());
 
     if (!paused || this.offline || !this.started || this.wanted.paused) {
       return;
     }
 
-    if (outOfView) {
-      this.pausedOutOfView = true;
-      this.resumeInView();
+    if (hidden) {
+      this.pausedWhileHidden = true;
+      this.resumeWhenVisible();
     } else if (!this.isSettling("paused")) {
       this.pauseAdoptedAt = Date.now();
       this.adopt({ paused: true });
@@ -419,10 +417,10 @@ export class TwitchSession {
     this.sync();
   }
 
-  private resumeInView() {
+  private resumeWhenVisible() {
     this.later(RESUME_DELAY_MS, () => {
-      if (this.inView && this.pausedOutOfView && !this.wanted.paused) {
-        this.pausedOutOfView = false;
+      if (this.visible && this.pausedWhileHidden && !this.wanted.paused) {
+        this.pausedWhileHidden = false;
         this.expectNewStart();
         this.apply("paused");
         this.sync();
@@ -463,7 +461,7 @@ export class TwitchSession {
     }
 
     // The player cannot start now, so only begin counting once it can.
-    if (!this.inView || this.options.isPageHidden()) {
+    if (!this.visible) {
       this.startHeld = true;
       return;
     }
@@ -529,6 +527,6 @@ export class TwitchSession {
     this.blocked = false;
     this.started = false;
     this.stalled = false;
-    this.pausedOutOfView = false;
+    this.pausedWhileHidden = false;
   }
 }
