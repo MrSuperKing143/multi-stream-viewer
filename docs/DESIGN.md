@@ -96,7 +96,7 @@ Building the 1 + 2 layout:
 
 ### The editor
 
-- It is a small live preview inside the sidebar, in the shape of the canvas. Dividers are dragged there, never on the canvas.
+- It is a small live preview inside the sidebar, in the shape of the canvas. Each slot shows its number and its share of the canvas’s width and height, such as 67% × 50%. Dividers are dragged there, never on the canvas.
 - Selecting a slot offers **Split right**, **Split down** and **Remove**. Remove is disabled on the only slot. Selecting a split, by clicking one of its dividers, offers **Make equal**.
 - Dividers can also be moved with the arrow keys. Escape cancels a drag.
 - The canvas changes only on **Save**, so streams do not keep resizing during an edit. Saving a layout also selects it. **Cancel** discards the draft.

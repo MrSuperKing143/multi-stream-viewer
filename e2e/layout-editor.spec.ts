@@ -155,6 +155,40 @@ test("cancelling keeps the saved layout, and escape cancels a drag", async ({ pa
   await expect(share).toHaveAttribute("aria-valuenow", "70");
 });
 
+test("each slot shows its share of the canvas, where it fits", async ({ page }) => {
+  await page.setViewportSize({ width: 1900, height: 1000 });
+  await fakeTwitch(page);
+  await openWith(page, withMine, ["mango"]);
+  await button(page, "Edit").click();
+  await expect(button(page, "Slot 1")).toHaveText("170% × 100%");
+  await expect(button(page, "Slot 2")).toHaveText("230% × 100%");
+  await button(page, "Split down").click();
+  await expect(button(page, "Slot 2")).toHaveText("270% × 50%");
+  await divider(page, "slots 1 to 2 and slot 3").press("ArrowLeft");
+  await expect(button(page, "Slot 1")).toHaveText("168% × 50%");
+  await expect(button(page, "Slot 3")).toHaveText("332% × 100%");
+
+  // However small the slots get, no size is cut off, and it can still be read from the tooltip.
+  for (let count = 0; count < 4; count++) {
+    await button(page, "Slot 1").click();
+    await button(page, count % 2 ? "Split down" : "Split right").click();
+    await button(page, "Slot 3").click();
+    await button(page, count % 2 ? "Split right" : "Split down").click();
+    const cutOff = await slots(page).evaluateAll((all) =>
+      all.flatMap((slot) => {
+        const outer = slot.getBoundingClientRect();
+        return [...slot.querySelectorAll("span span")]
+          .map((size) => size.getBoundingClientRect())
+          .filter(({ width }) => width > 0)
+          .filter((size) => size.left < outer.left || size.right > outer.right || size.top < outer.top || size.bottom > outer.bottom)
+          .map(() => slot.textContent);
+      }),
+    );
+    expect(cutOff).toEqual([]);
+  }
+  await expect(button(page, "Slot 1")).toHaveAttribute("title", /^\d+% of the width, \d+% of the height$/);
+});
+
 test("removing slots selects the next one, and the last slot stays", async ({ page }) => {
   await fakeTwitch(page);
   await openWith(page, { activeLayoutId: "built-in-1-3", layoutPicked: true }, ["mango"]);

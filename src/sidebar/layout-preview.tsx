@@ -96,32 +96,49 @@ export function LayoutPreview({
     );
   }
 
-  function renderNode(node: LayoutNode, path: SplitPath) {
+  /** `width` and `height` are the node's share of the whole canvas, from 0 to 1. */
+  function renderNode(node: LayoutNode, path: SplitPath, width: number, height: number) {
     if (node.type === "slot") {
       const number = numbers.get(node.id);
+      const [across, down] = [Math.round(width * 100), Math.round(height * 100)];
       return (
         <button
           aria-label={`Slot ${number}`}
           aria-pressed={selection.type === "slot" && selection.id === node.id}
           className={styles.slot}
           onClick={() => onSelect({ type: "slot", id: node.id })}
+          title={`${across}% of the width, ${down}% of the height`}
           type="button"
         >
-          {number}
+          <span className={styles.label}>
+            {number}
+            <span className={styles.size}>
+              {across}% × {down}%
+            </span>
+          </span>
         </button>
       );
     }
 
+    const isRow = node.direction === "row";
     return (
-      <div className={node.direction === "row" ? styles.row : styles.column}>
-        {node.children.map((child, index) => (
-          <Fragment key={child.type === "slot" ? child.id : index}>
-            {index > 0 ? renderDivider(node, path, index - 1) : null}
-            <div className={styles.cell} style={{ flexGrow: (node.ratios[index] ?? 0) * 100 }}>
-              {renderNode(child, [...path, index])}
-            </div>
-          </Fragment>
-        ))}
+      <div className={isRow ? styles.row : styles.column}>
+        {node.children.map((child, index) => {
+          const ratio = node.ratios[index] ?? 0;
+          return (
+            <Fragment key={child.type === "slot" ? child.id : index}>
+              {index > 0 ? renderDivider(node, path, index - 1) : null}
+              <div className={styles.cell} style={{ flexGrow: ratio * 100 }}>
+                {renderNode(
+                  child,
+                  [...path, index],
+                  isRow ? width * ratio : width,
+                  isRow ? height : height * ratio,
+                )}
+              </div>
+            </Fragment>
+          );
+        })}
       </div>
     );
   }
@@ -133,7 +150,7 @@ export function LayoutPreview({
       role="group"
       style={{ aspectRatio, maxWidth: `calc(20rem * ${aspectRatio})` }}
     >
-      {renderNode(root, [])}
+      {renderNode(root, [], 1, 1)}
     </div>
   );
 }
