@@ -1,5 +1,10 @@
 .canvas {
   position: relative;
+  /*
+   * Above the sidebar. Where a player is cut off, the browser counts whatever is drawn on top of
+   * the hidden part as covering it, and then Twitch does not start it.
+   */
+  z-index: 1;
   min-width: 0;
   min-height: 0;
   background: #000;

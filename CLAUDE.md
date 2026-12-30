@@ -38,7 +38,7 @@ Keep TypeScript at `~6.0`, because `typescript-eslint` does not support newer ve
 v1 learned these from live Twitch. Do not remove a workaround because it looks unnecessary, and do not change timeouts without testing on live streams.
 
 - Moving an iframe in the page reloads it. Render players and chats sorted by channel name, and apply order through position only.
-- Anything covering a player while it starts blocks autoplay, even a 1 px transparent border. Twitch sends no event for it. Background tabs block autoplay too.
+- Anything covering a player while it starts blocks autoplay, even a 1 px transparent border. Twitch sends no event for it. Where a player is cut off by scrolling, anything drawn above the hidden part counts too, so the canvas is drawn above the sidebar. Background tabs block autoplay too.
 - After a fresh load with sound on, Twitch may mute itself and then ignore `setMuted(false)`. The session rebuilds the player once after the first click.
 - `isPaused()` is true for an offline channel. Wait for the `playing` event to know that playback began.
 - Changing quality mid-stream can buffer forever. The session rebuilds the player if that happens.

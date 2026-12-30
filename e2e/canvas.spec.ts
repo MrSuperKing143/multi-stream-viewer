@@ -152,3 +152,37 @@ test("an empty page is a blank canvas with the add form focused", async ({ page 
   await expect(canvasOf(page)).toBeEmpty();
   await expect(page.getByRole("textbox", { name: "Twitch channel names or links" })).toBeFocused();
 });
+
+for (const { where, viewport } of [
+  { where: "below", viewport: { width: 860, height: 980 } },
+  { where: "beside", viewport: { width: 1000, height: 900 } },
+]) {
+  test(`the sidebar ${where} the canvas does not count as covering a player that is cut off`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await fakeTwitch(page);
+    await openWith(page, {}, ["mango", "apple", "zebra", "peach"]);
+    await expectOnlyPlayers(page, 4);
+
+    // This is how Twitch looks for anything on top. The browser ignores that the rest is cut off.
+    const seen = await canvasOf(page).evaluate(
+      (canvas) =>
+        new Promise<{ cutOff: number; covered: string[] }>((resolve) => {
+          const observer = new IntersectionObserver(
+            (entries) => {
+              observer.disconnect();
+              const name = ({ target }: IntersectionObserverEntry) => (target as HTMLElement).dataset.channel ?? "";
+              resolve({
+                cutOff: entries.filter(({ intersectionRatio }) => intersectionRatio < 0.99).length,
+                covered: entries
+                  .filter((entry) => !(entry as IntersectionObserverEntry & { isVisible: boolean }).isVisible)
+                  .map(name),
+              });
+            },
+            { trackVisibility: true, delay: 100 } as IntersectionObserverInit,
+          );
+          for (const player of canvas.querySelectorAll("[data-channel]")) observer.observe(player);
+        }),
+    );
+    expect(seen).toEqual({ cutOff: 2, covered: [] });
+  });
+}

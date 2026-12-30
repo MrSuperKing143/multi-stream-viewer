@@ -229,7 +229,7 @@ Moving an iframe in the page reloads it, so players must never follow the layout
 
 v1 learned these from live Twitch:
 
-- Anything covering a player while it starts blocks autoplay, even a 1 px transparent border. Twitch sends no event for it.
+- Anything covering a player while it starts blocks autoplay, even a 1 px transparent border. Twitch sends no event for it. Where a player is cut off by scrolling, anything drawn above the hidden part counts too, so the canvas is drawn above the sidebar.
 - After a fresh load with sound on, Twitch may mute itself and then ignore `setMuted(false)`. The session rebuilds the player once after the first click.
 - `isPaused()` is true for an offline channel. Wait for the `playing` event to know that playback began.
 - Changing quality mid-stream can buffer forever. The session rebuilds the player if that happens.
