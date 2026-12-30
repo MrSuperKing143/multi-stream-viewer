@@ -42,6 +42,7 @@ export function useTwitchPlayer(options: UseTwitchPlayerOptions) {
         preferences,
         loadTwitch: loadTwitchEmbedScript,
         hasInteracted,
+        isPageHidden: () => document.hidden,
         onRuntime,
         onPreferences,
       }),

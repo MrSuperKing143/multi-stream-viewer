@@ -101,7 +101,7 @@ async function start({
   interacted?: boolean;
   loadTwitch?: () => Promise<TwitchEmbed.Namespace>;
 } = {}) {
-  const page = { interacted };
+  const page = { interacted, hidden: false };
   const runtimes: PlayerRuntime[] = [];
   const adopted: Array<Partial<Preferences>> = [];
   let wanted = { ...DEFAULT_PREFERENCES, ...preferences };
@@ -112,6 +112,7 @@ async function start({
     preferences: wanted,
     loadTwitch,
     hasInteracted: () => page.interacted,
+    isPageHidden: () => page.hidden,
     onRuntime: (runtime) => runtimes.push(runtime),
     // As in the app, an adopted change comes straight back as a preference.
     onPreferences: (changes) => {
@@ -462,6 +463,29 @@ describe("recovering from problems", () => {
     await vi.advanceTimersByTimeAsync(9000);
     expect(status()).toBe("stalled");
     expect(FakePlayer.all).toHaveLength(2);
+  });
+
+  it.each(["in a background tab", "out of view"])("waits for a player %s, which cannot start", async (where) => {
+    FakePlayer.startsOnPlay = false;
+    const { session, page, player, status } = await start();
+    const setCanStart = (canStart: boolean) => {
+      if (where === "out of view") session.setInView(canStart);
+      else page.hidden = !canStart;
+    };
+    setCanStart(false);
+    player.emit("ready");
+    player.calls = [];
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(player.calls).toEqual([]);
+    expect(status()).toBe("starting");
+
+    // It then gets the whole time to start by itself, before the usual retry.
+    setCanStart(true);
+    await vi.advanceTimersByTimeAsync(7000);
+    expect(player.calls).toEqual([]);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(player.calls).toEqual(["play"]);
+    expect(FakePlayer.all).toHaveLength(1);
   });
 
   it("retries again on a later slow start, once the stream has played", async () => {

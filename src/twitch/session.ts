@@ -17,6 +17,8 @@ export interface TwitchSessionOptions {
   loadTwitch: () => Promise<TwitchEmbed.Namespace>;
   /** Whether the viewer has clicked or typed on the page, inside an embed included. */
   hasInteracted: () => boolean;
+  /** Whether the page is in a background tab, where Twitch cannot start a player. */
+  isPageHidden: () => boolean;
   onRuntime: (runtime: PlayerRuntime) => void;
   /** The viewer changed something using Twitch's own controls. */
   onPreferences: (preferences: Partial<Preferences>) => void;
@@ -81,6 +83,7 @@ export class TwitchSession {
   private soundRetried = false;
   private startedWaitingAt = 0;
   private startAttempts = 0;
+  private startHeld = false;
   private inView = true;
   private cameIntoViewAt = 0;
   private pausedOutOfView = false;
@@ -436,7 +439,21 @@ export class TwitchSession {
     const waiting =
       !this.started && !this.offline && !this.blocked && !this.stalled && !this.wanted.paused;
 
-    if (!waiting || Date.now() - this.startedWaitingAt < START_TIMEOUT_MS) {
+    if (!waiting) {
+      return;
+    }
+
+    // The player cannot start now, so only begin counting once it can.
+    if (!this.inView || this.options.isPageHidden()) {
+      this.startHeld = true;
+      return;
+    }
+    if (this.startHeld) {
+      this.startHeld = false;
+      this.waitForStart();
+    }
+
+    if (Date.now() - this.startedWaitingAt < START_TIMEOUT_MS) {
       return;
     }
 

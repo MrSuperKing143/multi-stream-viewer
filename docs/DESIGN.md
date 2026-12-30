@@ -208,7 +208,7 @@ Do this in step 4, in separate commits, so that any new playback problem can be 
 | The start retry count never resets. A player that recovered once is reported as stalled on its next slow start, with no retry. | Fault | Reset the count on `playing` |
 | If a stream goes offline, comes back and does not start by itself, it shows as paused and is never retried | Fault | Treat `online` as a new start, so the normal retries apply |
 | Twitch pauses a player that is scrolled out of view and leaves it paused. The pause was saved as the user’s choice. Found on live Twitch in step 4. | Fault | Never save a pause made out of view, and play again once the player is back |
-| Start timers keep running in a background tab, where Twitch cannot autoplay, so players are rebuilt and reported as stalled for no reason | Improvement | Pause the start timers while the page is hidden |
+| Start timers keep running in a background tab or out of view, where Twitch cannot autoplay, so players are rebuilt and reported as stalled for no reason | Improvement | Pause the start timers while the page is hidden or the player is out of view |
 | Every session asks Twitch for the quality list once a second | Improvement | Ask when playback starts and when the quality changes |
 | Every session handles every click and key press on the page | Improvement | Stop listening after the first one, which is all it needs |
 
