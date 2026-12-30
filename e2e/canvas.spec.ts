@@ -76,7 +76,7 @@ test("streams fill the slots in list order, not in alphabetical order", async ({
 });
 
 test("adding streams and resizing the window reload no player", async ({ page }) => {
-  const loads = await fakeTwitch(page);
+  const { players: loads } = await fakeTwitch(page);
   await page.goto("/");
 
   // Each new one sorts to a different place among the others, and changes the layout.

@@ -1,6 +1,6 @@
 .panel {
   display: flex;
-  min-height: 0;
+  flex: none;
   flex-direction: column;
   border-top: 1px solid var(--line);
 }
@@ -121,9 +121,23 @@
 }
 
 .name {
+  display: block;
+  max-width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
   font-size: 1rem;
   font-weight: 600;
   line-height: 1.3;
+}
+
+.name:hover:not(:disabled),
+.name[aria-pressed="true"] {
+  background: none;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
 }
 
 .status {

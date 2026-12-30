@@ -70,11 +70,12 @@ function installFakeTwitch() {
 }
 
 /**
- * Replaces everything on twitch.tv. The returned list gets a channel each time a player's page
- * loads, so a player that reloads or is rebuilt appears twice.
+ * Replaces everything on twitch.tv. The returned lists get a channel each time a player's or a
+ * chat's page loads, so one that reloads or is rebuilt appears twice.
  */
-export async function fakeTwitch(page: Page): Promise<string[]> {
-  const loads: string[] = [];
+export async function fakeTwitch(page: Page): Promise<{ players: string[]; chats: string[] }> {
+  const players: string[] = [];
+  const chats: string[] = [];
 
   await page.route("https://player.twitch.tv/**", (route) => {
     const url = new URL(route.request().url());
@@ -84,9 +85,15 @@ export async function fakeTwitch(page: Page): Promise<string[]> {
         body: `(${installFakeTwitch.toString()})()`,
       });
     }
-    loads.push(url.searchParams.get("channel") ?? "");
+    players.push(url.searchParams.get("channel") ?? "");
     return route.fulfill({ contentType: "text/html", body: "<body style='background: #246'>" });
   });
 
-  return loads;
+  await page.route("https://www.twitch.tv/embed/**", (route) => {
+    const channel = new URL(route.request().url()).pathname.split("/")[2] ?? "";
+    chats.push(channel);
+    return route.fulfill({ contentType: "text/html", body: `<body style="color: white">${channel}` });
+  });
+
+  return { players, chats };
 }

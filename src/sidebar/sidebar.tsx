@@ -4,6 +4,7 @@ import type { Action } from "../state/reducer";
 import type { AppState } from "../state/types";
 import type { PlayerRuntime } from "../twitch/runtime";
 import { AddForm } from "./add-form";
+import { Chat } from "./chat";
 import { LayoutPicker } from "./layout-picker";
 import styles from "./sidebar.module.css";
 import { StreamList } from "./stream-list";
@@ -17,7 +18,8 @@ interface SidebarProps {
 }
 
 export function Sidebar({ state, runtimes, saveFailed, dispatch, onReload }: SidebarProps) {
-  const { streams, sidebarOpen } = state;
+  const { streams, sidebarOpen, chatChannel } = state;
+  const channels = streams.map(({ channel }) => channel);
   const empty = streams.length === 0;
 
   return (
@@ -36,7 +38,7 @@ export function Sidebar({ state, runtimes, saveFailed, dispatch, onReload }: Sid
         />
         <AddForm
           autoFocus={empty}
-          existingChannels={streams.map(({ channel }) => channel)}
+          existingChannels={channels}
           onAdd={(channels) => dispatch({ type: "add-streams", channels })}
         />
         {saveFailed ? (
@@ -47,6 +49,14 @@ export function Sidebar({ state, runtimes, saveFailed, dispatch, onReload }: Sid
       </div>
       {empty ? null : (
         <StreamList dispatch={dispatch} onReload={onReload} runtimes={runtimes} state={state} />
+      )}
+      {chatChannel === null ? null : (
+        <Chat
+          channels={channels}
+          onCycle={(direction) => dispatch({ type: "cycle-chat", direction })}
+          openChannel={chatChannel}
+          visible={sidebarOpen}
+        />
       )}
     </aside>
   );

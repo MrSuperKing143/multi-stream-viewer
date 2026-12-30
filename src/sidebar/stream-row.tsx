@@ -50,6 +50,7 @@ export interface StreamRowActions {
   onReload: () => void;
   onOffCanvas: (offCanvas: boolean) => void;
   onRemove: () => void;
+  onOpenChat: () => void;
 }
 
 interface StreamRowProps extends StreamRowActions {
@@ -57,6 +58,7 @@ interface StreamRowProps extends StreamRowActions {
   runtime: PlayerRuntime | undefined;
   placement: Placement;
   focused: boolean;
+  chatOpen: boolean;
   /** The drag handle. */
   handle: ReactNode;
   dragged: boolean;
@@ -69,6 +71,7 @@ export function StreamRow({
   runtime,
   placement,
   focused,
+  chatOpen,
   handle,
   dragged,
   style,
@@ -80,6 +83,7 @@ export function StreamRow({
   onReload,
   onOffCanvas,
   onRemove,
+  onOpenChat,
 }: StreamRowProps) {
   const { channel, muted, offCanvas, paused, quality, volume } = stream;
   const hasSlot = placement.type === "slot";
@@ -98,7 +102,16 @@ export function StreamRow({
       <div className={styles.line}>
         {handle}
         <div className={styles.about}>
-          <div className={styles.name}>{channel}</div>
+          <button
+            aria-label={`Open ${channel} chat`}
+            aria-pressed={chatOpen}
+            className={styles.name}
+            onClick={onOpenChat}
+            title="Open chat"
+            type="button"
+          >
+            {channel}
+          </button>
           <div className={styles.status}>
             {describePlacement(placement)}
             {status ? ` · ${status}` : null}

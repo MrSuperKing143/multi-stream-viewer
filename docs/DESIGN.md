@@ -76,7 +76,7 @@ From top to bottom, **Watch** shows the layout picker with an **Edit** button, t
 - **Canvas:** plain black background, so the black bars Twitch adds around a video blend in, with 4 px gaps between slots. An empty slot is blank, and an empty page is a blank canvas with the add form focused in the sidebar.
 - **Stream controls:** play, mute, volume, quality, solo, focus, reload, take off canvas, remove and a drag handle, plus mute all and pause all. Solo unmutes that stream and mutes every other one. Moving a muted stream’s volume slider unmutes it. The list shows up to four streams at once; with more, it scrolls on its own, so chat keeps its space. It also scrolls when a row is dragged near its edge.
 - **Status:** loading, offline, blocked, stalled and error messages appear in that stream’s row, next to its slot number. Amber marks a stream you can hear, and violet marks the focused one. Do not use either colour for anything else, apart from violet for the keyboard focus outline.
-- **Chat:** clicking a stream’s name opens its chat. Previous and next buttons cycle through the rest in list order. The first stream added opens its chat. Removing the stream whose chat is open switches to the next one, or to the one before it at the end of the list.
+- **Chat:** clicking a stream’s name opens its chat, and the open one is underlined. Previous and next buttons cycle through the rest in list order. The first stream added opens its chat. Removing the stream whose chat is open switches to the next one, or to the one before it at the end of the list.
 - **Windows under 900 px wide:** the sidebar moves below the canvas. Phones are not a target, because Twitch’s minimum player is wider than most phone screens.
 
 ## Layouts
@@ -246,8 +246,8 @@ Keep v1’s split. **Preferences** are what the user asked for, and they are sav
 ### Chat
 
 - Each chat is an iframe of `https://www.twitch.tv/embed/<channel>/chat?parent=<hostname>&darkpopout`.
-- Show one chat at a time. Load each when it is first opened, then keep it in the page and hide it with CSS, so it stays connected. Render chats sorted by channel name, so reordering the list never moves an iframe.
-- Hide the sidebar the same way, and the Watch view while a layout is being edited.
+- Show one chat at a time. Load each when it is first opened, then keep it in the page and hide it with `visibility`, so it stays connected. After `display: none`, a busy chat first shows old messages. If the page opens with the sidebar hidden, chat loads once the sidebar is shown. Render chats sorted by channel name, so reordering the list never moves an iframe.
+- Hide the sidebar with CSS too, and the Watch view while a layout is being edited, so that the chats inside stay loaded.
 - Take `parent` from `location.hostname`. It then works on `localhost` and on GitHub Pages without configuration.
 
 ## State and saved data

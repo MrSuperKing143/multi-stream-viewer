@@ -96,6 +96,7 @@ export function StreamList({ state, runtimes, dispatch, onReload }: StreamListPr
 
           return (
             <StreamRow
+              chatOpen={channel === state.chatChannel}
               dragged={dragged}
               focused={channel === focusedChannel}
               handle={
@@ -113,6 +114,7 @@ export function StreamList({ state, runtimes, dispatch, onReload }: StreamListPr
               key={channel}
               onFocus={() => dispatch({ type: "toggle-focus", channel })}
               onOffCanvas={(offCanvas) => dispatch({ type: "set-off-canvas", channel, offCanvas })}
+              onOpenChat={() => dispatch({ type: "open-chat", channel })}
               onPreferences={(preferences) =>
                 dispatch({ type: "set-preferences", channel, preferences })
               }

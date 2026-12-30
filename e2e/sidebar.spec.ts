@@ -35,7 +35,7 @@ async function drag(page: Page, channel: string, dx: number, dy: number) {
 }
 
 test("each control changes its own player and no other", async ({ page }) => {
-  const loads = await fakeTwitch(page);
+  const { players: loads } = await fakeTwitch(page);
   await openWith(page, {}, ["mango", "apple"]);
   await expect.poll(() => player(page, "mango")).toEqual({ muted: false, volume: 0.1, paused: false, quality: "auto" });
 
@@ -136,7 +136,7 @@ test("taking off, putting back and removing streams", async ({ page }) => {
 });
 
 test("rearranging the page reloads no player", async ({ page }) => {
-  const loads = await fakeTwitch(page);
+  const { players: loads } = await fakeTwitch(page);
   await openWith(page, {}, ["mango", "apple", "zebra"]);
   await expectOnlyPlayers(page, 3);
 
@@ -209,7 +209,7 @@ test("the focus, the order and the settings survive a page reload", async ({ pag
 });
 
 test("a dragged row moves up and down only, over the players too, and counts when it is dropped", async ({ page }) => {
-  const loads = await fakeTwitch(page);
+  const { players: loads } = await fakeTwitch(page);
   await openWith(page, {}, ["mango", "apple", "zebra"]);
   await expectOnlyPlayers(page, 3);
   const row = rowOf(page, "mango");
@@ -281,6 +281,7 @@ test("a row says what is wrong with its stream", async ({ page }) => {
 });
 
 test("explains when Twitch's script is blocked, and Reload tries again", async ({ page }) => {
+  await fakeTwitch(page);
   await page.route("https://player.twitch.tv/**", (route) => route.abort());
   await page.goto("/");
   await addStreams(page, "mango");
