@@ -288,8 +288,10 @@ interface AppState {
 
 Slot numbers and parked streams are worked out from the list and the layout, never saved.
 
-- Splitting a slot inside a split of the same direction adds a sibling instead of nesting, so three equal columns stay one split.
-- Removing a slot from a two-child split replaces that split with the remaining child.
+- Splitting a slot inside a split of the same direction adds a sibling instead of nesting, so three equal columns stay one split. Either way the new slot takes half of the selected one, and the other slots keep their size.
+- Removing a slot from a two-child split replaces that split with the remaining child. If that leaves a split directly inside one of the same direction, the two merge.
+- Removing a slot from a larger split shares its space among the rest of that split, in proportion.
+- A divider stops when either side of it has 5% of the split left.
 - Save under `multi-stream-viewer:v3`; v1 already uses the `v1` and `v2` keys.
 - Rebuild saved data field by field on load and drop anything invalid. Channel names go into URLs, so check them against `^[a-z0-9_]{2,25}$`.
 - On first load without v3 data, import channels in their v1 order, with volume, mute, quality and hidden streams as off, from `multi-stream-viewer:v2`. Never write to the old keys.
