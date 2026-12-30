@@ -10,9 +10,9 @@ interface UseTwitchPlayerOptions {
   channel: string;
   preferences: Preferences;
   /** Change this to rebuild the embed. */
-  reloadToken?: number;
+  reloadToken: number;
   /** Null once the embed is gone. */
-  onRuntime?: (runtime: PlayerRuntime | null) => void;
+  onRuntime: (runtime: PlayerRuntime | null) => void;
   onPreferences: (preferences: Partial<Preferences>) => void;
 }
 
@@ -25,7 +25,7 @@ export function useTwitchPlayer(options: UseTwitchPlayerOptions) {
   const hostRef = useRef<HTMLDivElement>(null);
   const sessionRef = useRef<TwitchSession | null>(null);
 
-  const onRuntime = useEffectEvent((runtime: PlayerRuntime | null) => options.onRuntime?.(runtime));
+  const onRuntime = useEffectEvent((runtime: PlayerRuntime | null) => options.onRuntime(runtime));
   const onPreferences = useEffectEvent((changes: Partial<Preferences>) =>
     options.onPreferences(changes),
   );

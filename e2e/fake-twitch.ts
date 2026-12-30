@@ -1,9 +1,14 @@
 import type { Page } from "@playwright/test";
 
+interface FakePlayer extends TwitchEmbed.PlayerInstance {
+  /** Sends one of Twitch's events, such as "offline". */
+  emit: (event: string) => void;
+}
+
 declare global {
   interface Window {
     /** The newest player for each channel. */
-    fakePlayers?: Record<string, TwitchEmbed.PlayerInstance>;
+    fakePlayers?: Record<string, FakePlayer>;
   }
 }
 
@@ -27,7 +32,7 @@ function installFakeTwitch() {
       window.fakePlayers = { ...window.fakePlayers, [options.channel ?? ""]: this };
     }
 
-    private emit(event: string) {
+    emit(event: string) {
       this.listeners[event]?.forEach((listener) => listener());
     }
 

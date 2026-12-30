@@ -5,6 +5,7 @@ import type { Size } from "../layout/solve";
 import type { LayoutNode } from "../layout/types";
 import { placeStreams } from "../state/slots";
 import type { Preferences, Stream } from "../state/types";
+import type { PlayerRuntime } from "../twitch/runtime";
 import styles from "./canvas.module.css";
 import { Player } from "./player";
 
@@ -14,11 +15,22 @@ interface CanvasProps {
   streams: Stream[];
   root: LayoutNode;
   focusedChannel: string | null;
+  /** A player is rebuilt when its number here changes. */
+  reloads: Record<string, number>;
   onPreferences: (channel: string, preferences: Partial<Preferences>) => void;
+  /** Null once the player is gone. */
+  onRuntime: (channel: string, runtime: PlayerRuntime | null) => void;
 }
 
 /** Holds players and nothing else. Never add anything here that is not a player. */
-export function Canvas({ streams, root, focusedChannel, onPreferences }: CanvasProps) {
+export function Canvas({
+  streams,
+  root,
+  focusedChannel,
+  reloads,
+  onPreferences,
+  onRuntime,
+}: CanvasProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [measured, setMeasured] = useState<{ size: Size; scrollbar: number } | null>(null);
 
@@ -63,7 +75,9 @@ export function Canvas({ streams, root, focusedChannel, onPreferences }: CanvasP
           <Player
             key={stream.channel}
             onPreferences={(preferences) => onPreferences(stream.channel, preferences)}
+            onRuntime={(runtime) => onRuntime(stream.channel, runtime)}
             rect={rect}
+            reloadToken={reloads[stream.channel] ?? 0}
             stream={stream}
           />
         ) : null;

@@ -2,15 +2,22 @@ import { useEffect, useReducer, useRef, useState } from "react";
 
 import styles from "./app.module.css";
 import { Canvas } from "./canvas/canvas";
+import { ChevronLeftIcon, ChevronRightIcon } from "./sidebar/icons";
 import { Sidebar } from "./sidebar/sidebar";
 import { reducer } from "./state/reducer";
 import { activeLayout } from "./state/slots";
 import { loadState, saveState } from "./state/storage";
 import type { AppState } from "./state/types";
+import type { PlayerRuntime } from "./twitch/runtime";
 
 export function App() {
   const [state, dispatch] = useReducer(reducer, undefined, loadState);
   const saveFailed = useSaving(state);
+  // What each player is doing, and how often the user reloaded it. Neither is ever saved.
+  const [runtimes, setRuntimes] = useState<Record<string, PlayerRuntime | undefined>>({});
+  const [reloads, setReloads] = useState<Record<string, number>>({});
+  const { sidebarOpen } = state;
+  const toggleLabel = sidebarOpen ? "Hide sidebar" : "Show sidebar";
 
   return (
     <main className={styles.page}>
@@ -19,13 +26,31 @@ export function App() {
         onPreferences={(channel, preferences) =>
           dispatch({ type: "set-preferences", channel, preferences })
         }
+        onRuntime={(channel, runtime) =>
+          setRuntimes((current) => ({ ...current, [channel]: runtime ?? undefined }))
+        }
+        reloads={reloads}
         root={activeLayout(state).root}
         streams={state.streams}
       />
+      <button
+        aria-expanded={sidebarOpen}
+        aria-label={toggleLabel}
+        className={styles.toggle}
+        onClick={() => dispatch({ type: "set-sidebar-open", open: !sidebarOpen })}
+        title={toggleLabel}
+        type="button"
+      >
+        {sidebarOpen ? <ChevronRightIcon /> : <ChevronLeftIcon />}
+      </button>
       <Sidebar
-        channels={state.streams.map(({ channel }) => channel)}
-        onAdd={(channels) => dispatch({ type: "add-streams", channels })}
+        dispatch={dispatch}
+        onReload={(channel) =>
+          setReloads((current) => ({ ...current, [channel]: (current[channel] ?? 0) + 1 }))
+        }
+        runtimes={runtimes}
         saveFailed={saveFailed}
+        state={state}
       />
     </main>
   );

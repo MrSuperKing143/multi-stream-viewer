@@ -1,10 +1,35 @@
 .sidebar {
+  /* Contains the read-aloud text, which is positioned. */
+  position: relative;
   display: flex;
+  width: 350px;
   min-height: 0;
   flex-direction: column;
+  overflow: hidden auto;
+  background: var(--panel);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.top {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   padding: 0.5rem;
-  background: var(--panel);
+}
+
+.layout {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  & select {
+    flex: 1;
+    min-width: 0;
+  }
 }
 
 .problem {

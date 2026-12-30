@@ -62,7 +62,7 @@ for (const { id, name, root } of builtInLayouts) {
 
 test("streams fill the slots in list order, not in alphabetical order", async ({ page }) => {
   await fakeTwitch(page);
-  await page.setViewportSize({ width: 1950, height: 904 });
+  await page.setViewportSize({ width: 1966, height: 904 });
   await page.goto("/");
   await addStreams(page, "zebra mango apple");
 

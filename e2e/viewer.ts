@@ -23,7 +23,26 @@ export async function openWith(page: Page, state: Partial<AppState>, channels: s
 
 export async function addStreams(page: Page, text: string) {
   await page.getByRole("textbox", { name: "Twitch channel names or links" }).fill(text);
-  await page.getByRole("button", { name: "Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+}
+
+/** A stream's row in the sidebar. */
+export const rowOf = (page: Page, channel: string): Locator =>
+  page.getByRole("listitem", { name: channel, exact: true });
+
+/** The channels in the sidebar, in order. */
+export const listOrder = (page: Page) =>
+  page
+    .getByRole("listitem")
+    .evaluateAll((rows) => rows.map((row) => row.getAttribute("aria-label")).join(" "));
+
+/** The channels on the canvas in reading order, which is slot order in the built-in layouts. */
+export async function canvasOrder(page: Page) {
+  const rects = await playerRects(page);
+  return rects
+    .sort((a, b) => a.top - b.top || a.left - b.left)
+    .map(({ channel }) => channel)
+    .join(" ");
 }
 
 /** Where each player is on the canvas, by channel, sorted by channel. */

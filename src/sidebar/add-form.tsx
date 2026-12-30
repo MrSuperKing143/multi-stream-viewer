@@ -1,4 +1,4 @@
-import { type ClipboardEvent, type FormEvent, useId, useState } from "react";
+import { type ClipboardEvent, type FormEvent, useEffect, useId, useRef, useState } from "react";
 
 import { type ParsedChannels, parseChannelList } from "../twitch/channels";
 import styles from "./add-form.module.css";
@@ -6,7 +6,8 @@ import styles from "./add-form.module.css";
 interface AddFormProps {
   existingChannels: string[];
   onAdd: (channels: string[]) => void;
-  autoFocus?: boolean;
+  /** Focuses the input now, and whenever this turns true again. */
+  autoFocus: boolean;
 }
 
 function describeProblems({ duplicates, invalid }: ParsedChannels) {
@@ -31,6 +32,11 @@ export function AddForm({ existingChannels, onAdd, autoFocus }: AddFormProps) {
   const [draft, setDraft] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const problemId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (autoFocus) inputRef.current?.focus();
+  }, [autoFocus]);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -67,13 +73,13 @@ export function AddForm({ existingChannels, onAdd, autoFocus }: AddFormProps) {
           aria-label="Twitch channel names or links"
           autoCapitalize="none"
           autoComplete="off"
-          autoFocus={autoFocus}
           onChange={(event) => {
             setDraft(event.target.value);
             setProblem(null);
           }}
           onPaste={handlePaste}
           placeholder="Channel names or links"
+          ref={inputRef}
           spellCheck={false}
           type="text"
           value={draft}

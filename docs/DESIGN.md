@@ -49,7 +49,7 @@ Use Node 24 locally and in CI, as v1’s workflow does. The font package is `@fo
 
 ## Page layout
 
-The page keeps v1’s shape: a canvas on the left and a 350 px sidebar on the right that can be hidden.
+The page keeps v1’s shape: a canvas on the left and a 350 px sidebar on the right that can be hidden. The button for that is a 16 px strip between the two, which stays when the sidebar is hidden.
 
 Page layout, showing the Watch view with the 1 + 2 layout:
 
@@ -75,7 +75,7 @@ From top to bottom, **Watch** shows the layout picker with an **Edit** button, t
 
 - **Canvas:** plain black background, so the black bars Twitch adds around a video blend in, with 4 px gaps between slots. An empty slot is blank, and an empty page is a blank canvas with the add form focused in the sidebar.
 - **Stream controls:** play, mute, volume, quality, solo, focus, reload, take off canvas, remove and a drag handle, plus mute all and pause all. Solo unmutes that stream and mutes every other one. Moving a muted stream’s volume slider unmutes it. The list shows up to four streams at once; with more, it scrolls on its own, so chat keeps its space. It also scrolls when a row is dragged near its edge.
-- **Status:** loading, offline, blocked, stalled and error messages appear in that stream’s row. Amber marks a stream you can hear, and violet marks the focused one. Do not use either colour for anything else, apart from violet for the keyboard focus outline.
+- **Status:** loading, offline, blocked, stalled and error messages appear in that stream’s row, next to its slot number. Amber marks a stream you can hear, and violet marks the focused one. Do not use either colour for anything else, apart from violet for the keyboard focus outline.
 - **Chat:** clicking a stream’s name opens its chat. Previous and next buttons cycle through the rest in list order. The first stream added opens its chat. Removing the stream whose chat is open switches to the next one, or to the one before it at the end of the list.
 - **Windows under 900 px wide:** the sidebar moves below the canvas. Phones are not a target, because Twitch’s minimum player is wider than most phone screens.
 
@@ -123,7 +123,7 @@ The stream list in the sidebar sets the order. The first stream fills slot 1, th
 
 Streams past the last slot are **parked**. Streams the user takes off the canvas are marked **Off** and skipped. Both stay in the sidebar and keep their settings and chat, but have no player.
 
-Each row has a drag handle to reorder the list. With the handle focused, the up and down arrow keys do the same.
+Each row has a drag handle to reorder the list. With the handle focused, the up and down arrow keys do the same. Escape cancels a drag.
 
 A dragged row moves up and down only. Ignore sideways pointer movement, and keep the row inside the list, so it can never slide over the canvas.
 
