@@ -401,6 +401,39 @@ describe("recovering from problems", () => {
     expect(FakePlayer.latest.calls.filter((call) => call === "play")).toHaveLength(2);
   });
 
+  it("retries a stream that comes back online and does not start by itself", async () => {
+    const { player, adopted, status } = await start();
+    player.emit("ready");
+    await vi.advanceTimersByTimeAsync(5000);
+    FakePlayer.startsOnPlay = false;
+    player.paused = true;
+    player.emit("offline");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(status()).toBe("offline");
+
+    player.calls = [];
+    player.emit("online");
+    expect(status()).toBe("starting");
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(player.calls).toEqual(["play"]);
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(FakePlayer.all).toHaveLength(2);
+    expect(adopted).toEqual([]);
+  });
+
+  it("leaves a playing stream alone when Twitch says it is online", async () => {
+    const { player, status } = await start();
+    player.emit("ready");
+    await vi.advanceTimersByTimeAsync(5000);
+    player.calls = [];
+    // Twitch sends this on every normal start, too.
+    player.emit("online");
+    expect(status()).toBe("playing");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(player.calls).toEqual([]);
+    expect(FakePlayer.all).toHaveLength(1);
+  });
+
   it("rebuilds an embed that hangs on a quality change, keeping the choice", async () => {
     const { player, set, status } = await start();
     player.emit("ready");

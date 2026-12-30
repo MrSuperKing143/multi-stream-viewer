@@ -156,9 +156,14 @@ export class TwitchSession {
     this.player = player;
 
     on("ready", () => this.handleReady());
+    // Also fires on every normal start, when nothing has to begin again.
     on("online", () => {
-      this.offline = false;
-      this.waitForStart();
+      if (this.offline) {
+        this.offline = false;
+        this.expectNewStart();
+      } else {
+        this.waitForStart();
+      }
     });
     on("offline", () => {
       this.offline = true;
@@ -374,6 +379,13 @@ export class TwitchSession {
 
   private isSettling(field: SyncedField) {
     return Date.now() - (this.commandedAt[field] ?? 0) < COMMAND_SETTLE_MS;
+  }
+
+  /** The stream has to start again, with all the usual retries. */
+  private expectNewStart() {
+    this.started = false;
+    this.startAttempts = 0;
+    this.waitForStart();
   }
 
   private waitForStart() {
