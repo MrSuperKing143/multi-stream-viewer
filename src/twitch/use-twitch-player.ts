@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import type { Preferences } from "../state/types";
+import { hasInteracted, onFirstInteraction } from "./interaction";
 import type { PlayerRuntime } from "./runtime";
 import { loadTwitchEmbedScript } from "./script-loader";
 import { TwitchSession } from "./session";
@@ -13,11 +14,6 @@ interface UseTwitchPlayerOptions {
   /** Null once the embed is gone. */
   onRuntime?: (runtime: PlayerRuntime | null) => void;
   onPreferences: (preferences: Partial<Preferences>) => void;
-}
-
-function hasInteracted() {
-  // Clicks inside an embed count too. Assume yes where the browser can't say.
-  return navigator.userActivation?.hasBeenActive ?? true;
 }
 
 /** Twitch only starts a player once about half of it is visible. */
@@ -54,12 +50,9 @@ export function useTwitchPlayer(options: UseTwitchPlayerOptions) {
     }
 
     const session = createSession(hostRef.current);
-    // The first click on the page is what lets blocked players start.
-    const sync = () => session.sync();
-
     sessionRef.current = session;
-    window.addEventListener("click", sync);
-    window.addEventListener("keydown", sync);
+    // The first click on the page is what lets blocked players start.
+    const stopWaiting = onFirstInteraction(window, hasInteracted, () => session.sync());
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -72,8 +65,7 @@ export function useTwitchPlayer(options: UseTwitchPlayerOptions) {
 
     return () => {
       observer.disconnect();
-      window.removeEventListener("click", sync);
-      window.removeEventListener("keydown", sync);
+      stopWaiting();
       session.destroy();
       sessionRef.current = null;
       onRuntime(null);
