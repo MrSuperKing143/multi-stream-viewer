@@ -1,5 +1,5 @@
 import type { Preferences } from "../state/types";
-import type { PlayerRuntime, PlayerStatus } from "./runtime";
+import type { PlayerRuntime, PlayerStatus, QualityOption } from "./runtime";
 
 type SyncedField = keyof Preferences;
 
@@ -84,6 +84,8 @@ export class TwitchSession {
   private startedWaitingAt = 0;
   private startAttempts = 0;
   private startHeld = false;
+  private qualities: QualityOption[] = [];
+  private qualitiesExpectedAt = 0;
   private inView = true;
   private cameIntoViewAt = 0;
   private pausedOutOfView = false;
@@ -203,6 +205,7 @@ export class TwitchSession {
 
       this.started = true;
       this.startAttempts = 0;
+      this.qualitiesExpectedAt = Date.now();
       this.blocked = false;
       this.stalled = false;
       this.offline = false;
@@ -230,6 +233,7 @@ export class TwitchSession {
 
   private handleReady() {
     this.ready = true;
+    this.qualitiesExpectedAt = Date.now();
     this.apply("muted");
     this.apply("volume");
     if (this.wanted.quality) this.apply("quality");
@@ -297,14 +301,27 @@ export class TwitchSession {
 
     this.recoverStart();
 
-    const qualities = this.attempt((player) => player.getQualities()) ?? [];
+    this.updateQualities();
 
     this.publish({
       status: this.getStatus(),
       soundBlocked,
-      qualities: qualities.map(({ group, name }) => ({ group, name })),
+      qualities: this.qualities,
       error: null,
     });
+  }
+
+  /**
+   * The list only changes around a start or a change of quality, and can arrive a moment later.
+   * Until then it is empty or holds only "auto".
+   */
+  private updateQualities() {
+    const settled = Date.now() - this.qualitiesExpectedAt > COMMAND_SETTLE_MS;
+
+    if (!settled || this.qualities.length < 2) {
+      const qualities = this.attempt((player) => player.getQualities()) ?? [];
+      this.qualities = qualities.map(({ group, name }) => ({ group, name }));
+    }
   }
 
   private getStatus(): PlayerStatus {
@@ -359,6 +376,8 @@ export class TwitchSession {
     if (!previous) {
       return;
     }
+
+    if (reading.quality !== previous.quality) this.qualitiesExpectedAt = Date.now();
 
     // Compare against the value from before our own command until it has settled.
     if (this.isSettling("muted")) reading.muted = previous.muted;
@@ -503,6 +522,7 @@ export class TwitchSession {
     this.player = null;
     this.options.host.replaceChildren();
     this.lastReading = null;
+    this.qualities = [];
     this.embedMuted = false;
     this.ready = false;
     this.offline = false;

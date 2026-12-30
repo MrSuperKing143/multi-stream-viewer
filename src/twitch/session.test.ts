@@ -80,7 +80,15 @@ class FakePlayer implements TwitchEmbed.PlayerInstance {
   getMuted = () => this.muted;
   getVolume = () => this.volume;
   getQuality = () => this.quality;
-  getQualities = () => [{ group: "auto", name: "auto" }];
+  qualities = [
+    { group: "auto", name: "Auto" },
+    { group: "480p30", name: "480p" },
+  ];
+  qualityRequests = 0;
+  getQualities = () => {
+    this.qualityRequests += 1;
+    return this.qualities;
+  };
   isPaused = () => this.paused;
   getEnded = () => this.ended;
   getPlayerState = () => ({ playback: this.playback });
@@ -163,6 +171,28 @@ describe("driving the embed", () => {
     set({ paused: true });
     expect(player.calls).toEqual(["muted=true", "pause"]);
     expect(status()).toBe("paused");
+  });
+
+  it("asks for the qualities when playback starts and when the quality changes, not all the time", async () => {
+    const { player, runtime } = await start();
+    const all = player.qualities;
+    // As on Twitch, where the rest of the list arrives later.
+    player.qualities = all.slice(0, 1);
+    player.emit("ready");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(runtime().qualities).toEqual(all.slice(0, 1));
+    player.qualities = all;
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(runtime().qualities).toEqual(all);
+
+    player.qualityRequests = 0;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(player.qualityRequests).toBe(0);
+
+    player.quality = "480p30";
+    player.qualities = [...all, { group: "160p30", name: "160p" }];
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(runtime().qualities).toHaveLength(3);
   });
 
   it("sends nothing before the embed is ready", async () => {
