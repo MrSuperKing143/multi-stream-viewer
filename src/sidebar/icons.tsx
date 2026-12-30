@@ -153,7 +153,15 @@ export function FocusIcon(props: IconProps) {
 export function DragIcon(props: IconProps) {
   return (
     <IconFrame {...props}>
-      <path d="M5 9h14M5 15h14" />
+      <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" strokeWidth={2.75} />
+    </IconFrame>
+  );
+}
+
+export function ChatIcon(props: IconProps) {
+  return (
+    <IconFrame {...props}>
+      <path d="M4 5h16v11.5h-8.5L7 20.5v-4H4Z" />
     </IconFrame>
   );
 }

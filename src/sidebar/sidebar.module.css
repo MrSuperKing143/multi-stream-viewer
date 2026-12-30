@@ -7,6 +7,7 @@
   flex-direction: column;
   overflow: hidden auto;
   background: var(--panel);
+  scrollbar-color: var(--raised-hover) transparent;
 
   &[hidden] {
     display: none;
@@ -58,7 +59,7 @@
   flex: none;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
-  padding: 0.5rem;
+  padding: 0.75rem;
 }
 
 .layout {

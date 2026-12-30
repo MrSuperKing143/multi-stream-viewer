@@ -4,6 +4,7 @@ import type { Placement } from "../state/slots";
 import type { Preferences, Stream } from "../state/types";
 import type { PlayerRuntime } from "../twitch/runtime";
 import {
+  ChatIcon,
   CloseIcon,
   FocusIcon,
   HideIcon,
@@ -24,14 +25,15 @@ interface IconButtonProps {
   children: ReactNode;
   pressed?: boolean;
   disabled?: boolean;
+  className?: string;
 }
 
-function IconButton({ label, onClick, children, pressed, disabled }: IconButtonProps) {
+function IconButton({ label, onClick, children, pressed, disabled, className }: IconButtonProps) {
   return (
     <button
       aria-label={label}
       aria-pressed={pressed}
-      className={styles.icon}
+      className={className ? `${styles.icon} ${className}` : styles.icon}
       disabled={disabled}
       onClick={onClick}
       title={label}
@@ -99,92 +101,97 @@ export function StreamRow({
 
   return (
     <li aria-label={channel} className={className.filter(Boolean).join(" ")} ref={ref} style={style}>
-      <div className={styles.line}>
-        {handle}
-        <div className={styles.about}>
-          <button
-            aria-label={`Open ${channel} chat`}
-            aria-pressed={chatOpen}
-            className={styles.name}
-            onClick={onOpenChat}
-            title="Open chat"
-            type="button"
-          >
-            {channel}
-          </button>
-          <div className={styles.status}>
-            {describePlacement(placement)}
-            {status ? ` · ${status}` : null}
+      {handle}
+      <div className={styles.content}>
+        <div className={styles.line}>
+          <div className={styles.about}>
+            <button
+              aria-label={`Open ${channel} chat`}
+              aria-pressed={chatOpen}
+              className={styles.name}
+              onClick={onOpenChat}
+              title="Open chat"
+              type="button"
+            >
+              <span className={styles.channel}>{channel}</span>
+              <ChatIcon />
+            </button>
+            <div className={styles.status}>
+              {describePlacement(placement)}
+              {status ? ` · ${status}` : null}
+            </div>
           </div>
+          <IconButton
+            disabled={!hasSlot}
+            label={`Focus ${channel}`}
+            onClick={onFocus}
+            pressed={focused}
+          >
+            <FocusIcon />
+          </IconButton>
+          <IconButton
+            label={offCanvas ? `Put ${channel} back on the canvas` : `Take ${channel} off the canvas`}
+            onClick={() => onOffCanvas(!offCanvas)}
+          >
+            {offCanvas ? <ShowIcon /> : <HideIcon />}
+          </IconButton>
+          <IconButton disabled={!hasSlot} label={`Reload ${channel}`} onClick={onReload}>
+            <RefreshIcon />
+          </IconButton>
+          <IconButton label={`Remove ${channel}`} onClick={onRemove}>
+            <CloseIcon />
+          </IconButton>
         </div>
-        <IconButton
-          disabled={!hasSlot}
-          label={`Focus ${channel}`}
-          onClick={onFocus}
-          pressed={focused}
-        >
-          <FocusIcon />
-        </IconButton>
-        <IconButton
-          label={offCanvas ? `Put ${channel} back on the canvas` : `Take ${channel} off the canvas`}
-          onClick={() => onOffCanvas(!offCanvas)}
-        >
-          {offCanvas ? <ShowIcon /> : <HideIcon />}
-        </IconButton>
-        <IconButton label={`Remove ${channel}`} onClick={onRemove}>
-          <CloseIcon />
-        </IconButton>
-      </div>
 
-      {hasSlot && runtime?.error ? <p className={styles.error}>{runtime.error}</p> : null}
+        {hasSlot && runtime?.error ? <p className={styles.error}>{runtime.error}</p> : null}
 
-      <div className={styles.line}>
-        <IconButton
-          label={`${paused ? "Play" : "Pause"} ${channel}`}
-          onClick={() => onPreferences({ paused: !paused })}
-        >
-          {paused ? <PlayIcon /> : <PauseIcon />}
-        </IconButton>
-        <IconButton
-          label={`${muted ? "Unmute" : "Mute"} ${channel}`}
-          onClick={() => onPreferences({ muted: !muted })}
-        >
-          {muted ? <MuteIcon /> : <VolumeIcon />}
-        </IconButton>
-        <input
-          aria-label={`${channel} volume`}
-          className={muted ? `${styles.volume} ${styles.volumeMuted}` : styles.volume}
-          max={100}
-          min={0}
-          onChange={(event) => onVolume(Number(event.target.value) / 100)}
-          type="range"
-          value={percent}
-        />
-        <span aria-hidden="true" className={styles.percent}>
-          {percent}
-        </span>
-        <select
-          aria-label={`${channel} quality`}
-          className={styles.quality}
-          disabled={qualities.length === 0}
-          onChange={(event) => onPreferences({ quality: event.target.value })}
-          value={qualities.some(({ group }) => group === quality) ? quality : "auto"}
-        >
-          {qualities.some(({ group }) => group === "auto") ? null : (
-            <option value="auto">Auto</option>
-          )}
-          {qualities.map(({ group, name }) => (
-            <option key={group} value={group}>
-              {group === "auto" ? "Auto" : name.replace(" (source)", "")}
-            </option>
-          ))}
-        </select>
-        <IconButton disabled={!hasSlot} label={`Solo ${channel}`} onClick={onSolo}>
-          <SoloIcon />
-        </IconButton>
-        <IconButton disabled={!hasSlot} label={`Reload ${channel}`} onClick={onReload}>
-          <RefreshIcon />
-        </IconButton>
+        <div className={`${styles.line} ${styles.playback}`}>
+          <IconButton
+            label={`${paused ? "Play" : "Pause"} ${channel}`}
+            onClick={() => onPreferences({ paused: !paused })}
+          >
+            {paused ? <PlayIcon /> : <PauseIcon />}
+          </IconButton>
+          <IconButton
+            className={styles.sound}
+            label={`${muted ? "Unmute" : "Mute"} ${channel}`}
+            onClick={() => onPreferences({ muted: !muted })}
+          >
+            {muted ? <MuteIcon /> : <VolumeIcon />}
+          </IconButton>
+          <input
+            aria-label={`${channel} volume`}
+            className={muted ? `${styles.volume} ${styles.volumeMuted}` : styles.volume}
+            max={100}
+            min={0}
+            onChange={(event) => onVolume(Number(event.target.value) / 100)}
+            style={{ "--filled": `${percent}%` } as CSSProperties}
+            type="range"
+            value={percent}
+          />
+          <span aria-hidden="true" className={styles.percent}>
+            {percent}
+          </span>
+          <IconButton disabled={!hasSlot} label={`Solo ${channel}`} onClick={onSolo}>
+            <SoloIcon />
+          </IconButton>
+          <select
+            aria-label={`${channel} quality`}
+            className={styles.quality}
+            disabled={qualities.length === 0}
+            onChange={(event) => onPreferences({ quality: event.target.value })}
+            value={qualities.some(({ group }) => group === quality) ? quality : "auto"}
+          >
+            {qualities.some(({ group }) => group === "auto") ? null : (
+              <option value="auto">Auto</option>
+            )}
+            {qualities.map(({ group, name }) => (
+              <option key={group} value={group}>
+                {group === "auto" ? "Auto" : name.replace(" (source)", "")}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
     </li>
   );

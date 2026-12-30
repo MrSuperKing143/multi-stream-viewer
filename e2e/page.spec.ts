@@ -35,5 +35,5 @@ test("the built page works under a GitHub Pages path", async ({ page }) => {
   await page.goto(`http://pages.test${prefix}`);
 
   await expect(page.locator("#root > main")).toBeAttached();
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(26, 28, 32)");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(14, 14, 16)");
 });

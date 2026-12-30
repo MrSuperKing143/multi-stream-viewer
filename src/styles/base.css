@@ -1,17 +1,18 @@
 :root {
-  --wall: #1a1c20;
-  --panel: #26282d;
-  --raised: #33363d;
-  --raised-hover: #3e424a;
-  --line: #454953;
-  --control-line: #7c828e;
-  --text: #eef0f3;
-  --text-muted: #adb2bc;
+  --wall: #0e0e10;
+  /* The background of Twitch's own dark chat, so that the two look like one panel. */
+  --panel: #18181b;
+  --raised: #26262c;
+  --raised-hover: #35353c;
+  --line: #2d2d34;
+  --control-line: #7b7b86;
+  --text: #efeff1;
+  --text-muted: #adadb8;
   /* Amber means you can hear it. Violet means it is focused, as a stream or by the keyboard. */
   --sound: #ffb733;
   --focused: #a98bff;
   --danger: #ff9a90;
-  --radius: 4px;
+  --radius: 6px;
   color-scheme: dark;
 }
 
@@ -47,19 +48,66 @@ select,
 input:not([type="range"], [type="checkbox"]) {
   min-height: 2rem;
   padding: 0.25rem 0.625rem;
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: var(--radius);
-  background: var(--raised);
+  background-color: var(--raised);
+}
+
+/* The browser's own arrow takes more room, which cut off the longer quality names. */
+select {
+  padding-right: 1.5rem;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23adadb8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E");
+  background-position: right 0.5rem center;
+  background-repeat: no-repeat;
+  background-size: 0.75rem;
 }
 
 input:not([type="range"], [type="checkbox"]) {
   border-color: var(--control-line);
-  background: var(--wall);
+  background-color: var(--wall);
 }
 
-input[type="range"],
 input[type="checkbox"] {
   accent-color: var(--text);
+}
+
+/* Set --filled to the slider's value, because Chromium cannot colour the part before the thumb. */
+input[type="range"] {
+  --fill: var(--text-muted);
+
+  height: 1.25rem;
+  appearance: none;
+  background: none;
+
+  &::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(to right, var(--fill) var(--filled, 0%), var(--raised-hover) 0);
+  }
+
+  &::-moz-range-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(to right, var(--fill) var(--filled, 0%), var(--raised-hover) 0);
+  }
+
+  &::-webkit-slider-thumb {
+    width: 12px;
+    height: 12px;
+    margin-top: -4px;
+    border-radius: 50%;
+    appearance: none;
+    background: var(--text);
+  }
+
+  &::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--text);
+  }
 }
 
 button,
@@ -71,7 +119,7 @@ input[type="range"] {
 
 button:hover:not(:disabled),
 select:hover:not(:disabled) {
-  background: var(--raised-hover);
+  background-color: var(--raised-hover);
 }
 
 button:disabled,
