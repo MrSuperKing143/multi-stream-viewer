@@ -81,6 +81,38 @@ test("names and buttons switch chats, and each one loads only once", async ({ pa
   expect(chats).toEqual(["mango", "apple", "zebra"]);
 });
 
+test("a chat that a raid takes to a page that cannot be framed comes back", async ({ page }) => {
+  const { chats } = await fakeTwitch(page);
+  const raids: string[] = [];
+  await page.route("https://www.twitch.tv/*/chat?*", (route) => {
+    raids.push(new URL(route.request().url()).pathname);
+    return route.fulfill({
+      contentType: "text/html",
+      headers: { "X-Frame-Options": "SAMEORIGIN" },
+      body: "never shown",
+    });
+  });
+  await openWith(page, {}, ["mango", "apple"]);
+  await button(page, "Open apple chat").click();
+  await expectOpen(page, "apple");
+  await button(page, "Open mango chat").click();
+  await expectOpen(page, "mango");
+
+  // The second raid checks that this works more than once.
+  for (const target of ["zebra", "kiwi"]) {
+    await chat(page)
+      .frameLocator("iframe:visible")
+      .locator("body")
+      .evaluate((_, to) => window.location.assign(`/${to}/chat?parent=localhost&referrer=raid`), target);
+    await expect.poll(() => raids.at(-1)).toBe(`/${target}/chat`);
+    await expectOpen(page, "mango");
+  }
+
+  // Nothing loads again after that, and the other chat was left alone.
+  await page.waitForTimeout(500);
+  expect(chats).toEqual(["mango", "apple", "mango", "mango"]);
+});
+
 test("removing the stream of the open chat switches to the next one", async ({ page }) => {
   const { chats } = await fakeTwitch(page);
   await openWith(page, { chatChannel: "apple" }, ["mango", "apple", "zebra"]);
