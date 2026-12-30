@@ -11,6 +11,12 @@
   &[hidden] {
     display: none;
   }
+
+  /* Below the canvas. In a short window, the canvas first keeps the height of one slot. */
+  @media (width < 900px) {
+    width: auto;
+    height: clamp(8rem, 100dvh - 300px - 1.5rem, 45dvh);
+  }
 }
 
 .watch {

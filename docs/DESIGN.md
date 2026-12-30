@@ -77,7 +77,7 @@ From top to bottom, **Watch** shows the layout picker with an **Edit** button, t
 - **Stream controls:** play, mute, volume, quality, solo, focus, reload, take off canvas, remove and a drag handle, plus mute all and pause all. Solo unmutes that stream and mutes every other one. Moving a muted stream’s volume slider unmutes it. The list shows up to four streams at once; with more, it scrolls on its own, so chat keeps its space. It also scrolls when a row is dragged near its edge.
 - **Status:** loading, offline, blocked, stalled and error messages appear in that stream’s row, next to its slot number. Amber marks a stream you can hear, and violet marks the focused one. Do not use either colour for anything else, apart from violet for the keyboard focus outline.
 - **Chat:** clicking a stream’s name opens its chat, and the open one is underlined. Previous and next buttons cycle through the rest in list order. The first stream added opens its chat. Removing the stream whose chat is open switches to the next one, or to the one before it at the end of the list.
-- **Windows under 900 px wide:** the sidebar moves below the canvas. Phones are not a target, because Twitch’s minimum player is wider than most phone screens.
+- **Windows under 900 px wide:** the sidebar moves below the canvas and takes up to 45% of the height, and the strip that hides it becomes a bar between the two. The page itself never scrolls, only the sidebar and the canvas do, because Twitch pauses players that are scrolled out of view. Phones are not a target, because Twitch’s minimum player is wider than most phone screens.
 
 ## Layouts
 
@@ -298,7 +298,7 @@ Slot numbers and parked streams are worked out from the list and the layout, nev
 - A divider stops when either side of it has 5% of the split left.
 - Save under `multi-stream-viewer:v3`; v1 already uses the `v1` and `v2` keys.
 - Rebuild saved data field by field on load and drop anything invalid. Channel names go into URLs, so check them against `^[a-z0-9_]{2,25}$`.
-- On first load without v3 data, import channels in their v1 order, with volume, mute, quality and hidden streams as off, from `multi-stream-viewer:v2`. Never write to the old keys.
+- On first load without v3 data, import channels in their v1 order, with volume, mute, quality and hidden streams as off, from `multi-stream-viewer:v2`. Paused streams come in playing. Save the result at once, so that it is imported only once. Never write to the old keys.
 - If the browser refuses to save, say so in the sidebar.
 - New streams start unmuted at 10% volume, as in v1.
 

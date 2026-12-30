@@ -5,12 +5,19 @@ import { isChannelName } from "../twitch/channels";
 import { DEFAULT_PREFERENCES, DEFAULT_STATE, settle } from "./reducer";
 import type { AppState, Stream } from "./types";
 
-/** v1 of the site uses the `v1` and `v2` keys. Never write to those. */
 export const STORAGE_KEY = "multi-stream-viewer:v3";
+/** Where v1 of the site saved its streams. Never write to it. */
+export const V1_STORAGE_KEY = "multi-stream-viewer:v2";
 
 export function loadState(): AppState {
   try {
-    return restoreState(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null"));
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved !== null) return restoreState(JSON.parse(saved));
+
+    const imported = importFromV1(JSON.parse(localStorage.getItem(V1_STORAGE_KEY) ?? "null"));
+    // Save at once, so that this happens only on the first visit.
+    if (imported.streams.length > 0) saveState(imported);
+    return imported;
   } catch {
     // The browser blocks storage, or the data is not JSON.
     return DEFAULT_STATE;
@@ -25,6 +32,16 @@ export function saveState(state: AppState): boolean {
   } catch {
     return false;
   }
+}
+
+/** Takes v1's streams in order. Its window positions and settings have no equal here. */
+function importFromV1(input: unknown): AppState {
+  const streams = list(record(input).players).map((player) => {
+    const { channel, preferences } = record(player);
+    const { muted, volume, quality, hidden } = record(preferences);
+    return { channel, muted, volume, quality, offCanvas: hidden };
+  });
+  return restoreState({ streams });
 }
 
 /** Rebuilds state from untrusted data field by field, and drops whatever is invalid. */

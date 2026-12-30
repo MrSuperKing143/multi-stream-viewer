@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { LayoutNode } from "../layout/types";
 import { DEFAULT_STATE, reducer, type Action } from "./reducer";
-import { loadState, restoreState, saveState, STORAGE_KEY } from "./storage";
+import { loadState, restoreState, saveState, STORAGE_KEY, V1_STORAGE_KEY } from "./storage";
 import type { AppState } from "./types";
 
 const root: LayoutNode = {
@@ -62,6 +62,54 @@ describe("saving and loading", () => {
     vi.stubGlobal("localStorage", { getItem: refuse, setItem: refuse });
     expect(saveState(full)).toBe(false);
     expect(loadState()).toEqual(DEFAULT_STATE);
+  });
+});
+
+describe("the import from v1", () => {
+  // Made with v1's own reducer.
+  const v1 = JSON.stringify({
+    players: [
+      { id: "mango", channel: "mango", rect: { x: 0, y: 0, width: 480, height: 304 }, preferences: { muted: false, volume: 0.35, paused: false, hidden: false, quality: "480p30" } },
+      { id: "zebra", channel: "zebra", rect: { x: 0, y: 304, width: 480, height: 304 }, preferences: { muted: true, volume: 0.1, paused: true, hidden: false, quality: "" } },
+      { id: "apple", channel: "apple", rect: { x: 480, y: 0, width: 480, height: 304 }, preferences: { muted: false, volume: 0.1, paused: false, hidden: true, quality: "" } },
+    ],
+    canvas: null,
+    selectedPlayerId: "mango",
+    chatPlayerId: "mango",
+    defaultChatPlayerId: null,
+    settings: { layoutMode: "grid", snapToGrid: false, gridSize: 24, showGrid: true, stackOrder: "last-on-top", chatFollowsSelection: false, sidebarOpen: true },
+  });
+
+  it("takes the streams in order, with their settings", () => {
+    stored.set(V1_STORAGE_KEY, v1);
+    const state = loadState();
+    expect(state.streams).toEqual([
+      { channel: "mango", offCanvas: false, muted: false, volume: 0.35, paused: false, quality: "480p30" },
+      { channel: "zebra", offCanvas: false, muted: true, volume: 0.1, paused: false, quality: "" },
+      { channel: "apple", offCanvas: true, muted: false, volume: 0.1, paused: false, quality: "" },
+    ]);
+    expect(state.layoutPicked).toBe(false);
+    expect(state.chatChannel).toBe("mango");
+  });
+
+  it("happens once, and never changes v1's data", () => {
+    stored.set(V1_STORAGE_KEY, v1);
+    const first = loadState();
+    expect(stored.get(V1_STORAGE_KEY)).toBe(v1);
+    stored.set(V1_STORAGE_KEY, JSON.stringify({ players: [{ channel: "other" }] }));
+    expect(loadState()).toEqual(first);
+  });
+
+  it("is skipped when this version has saved anything, even no streams", () => {
+    stored.set(V1_STORAGE_KEY, v1);
+    saveState(DEFAULT_STATE);
+    expect(loadState()).toEqual(DEFAULT_STATE);
+  });
+
+  it.each(["{oops", "null", "[]", '{"players":[]}', '{"players":[null,{"channel":"a/b"}]}'])("starts empty from %s, and saves nothing", (data) => {
+    stored.set(V1_STORAGE_KEY, data);
+    expect(loadState()).toEqual(DEFAULT_STATE);
+    expect([...stored.keys()]).toEqual([V1_STORAGE_KEY]);
   });
 });
 
